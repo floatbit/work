@@ -1,0 +1,40 @@
+# Dependencies and generated website assets
+node_modules/
+dist/
+
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+config/database.local.php
+*.pem
+*.key
+
+# Database exports and local runtime data (keep database schema/migrations)
+/backups/
+/dumps/
+/uploads/
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Native wrapper build output
+work-app-wrapper/build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editor and macOS files
+.DS_Store
+.AppleDouble
+._*
+.idea/
+.vscode/
+*.swp
+*.swo

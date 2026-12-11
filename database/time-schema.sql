@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS time_entries (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ kind ENUM('timer','alarm') NOT NULL,
+ label VARCHAR(100) NOT NULL DEFAULT '',
+ due_ms BIGINT UNSIGNED NOT NULL,
+ duration_ms BIGINT UNSIGNED DEFAULT NULL,
+ state ENUM('scheduled','ringing','done','disabled') NOT NULL DEFAULT 'scheduled',
+ hour24 TINYINT UNSIGNED DEFAULT NULL,
+ minute TINYINT UNSIGNED DEFAULT NULL,
+ recurring TINYINT(1) NOT NULL DEFAULT 0,
+ days VARCHAR(30) NOT NULL DEFAULT '[]',
+ timezone VARCHAR(100) NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX pending_times (state, due_ms)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

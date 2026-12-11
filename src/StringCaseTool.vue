@@ -1,0 +1,14 @@
+<script setup>
+import { ref, computed, watch } from 'vue'
+import { PhCopy } from '@phosphor-icons/vue'
+import { stringCases } from './tools-utils.js'
+const emit=defineEmits(['copy'])
+function saved(){try{const value=localStorage.getItem('work-tools-case-text');return typeof value==='string'?value:''}catch{return ''}}
+const text=ref(saved()),cases=computed(()=>stringCases(text.value))
+const formats=[{id:'kebab',label:'kebab-case'},{id:'camel',label:'camelCase'},{id:'snake',label:'snake_case'},{id:'constant',label:'CONSTANT_CASE'}]
+watch(text,value=>{try{localStorage.setItem('work-tools-case-text',value)}catch{}})
+</script>
+<template>
+<label class="tools-field" for="tool-case-input">Title or text<input id="tool-case-input" v-model="text" placeholder="My New Project Page" maxlength="2000" autocomplete="off" spellcheck="false"></label>
+<div class="case-copy-options"><button v-for="format in formats" :key="format.id" :disabled="!cases[format.id]" :title="`Copy ${format.label}`" :aria-label="`Copy ${format.label}`" @click="emit('copy',cases[format.id],format.label)"><span><strong>{{format.label}}</strong><code v-if="cases[format.id]">{{cases[format.id]}}</code></span><PhCopy :size="16" /></button></div>
+</template>

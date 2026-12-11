@@ -1,0 +1,122 @@
+# Work
+
+A Vue 3 personal workspace with multiple named boards for to-dos, notes, and links, served by MAMP at http://work.localhost with a PHP JSON API and the MySQL database `personal_local_work`.
+
+## Use
+
+On desktop (1100px and wider), columns scroll independently and keep their headings and add buttons visible. The first module column and timer/alarm column also have their own scroll areas. Smaller screens use normal page scrolling.
+
+Use **New board** in the header to create a named board, then use the header board dropdown to switch. The board dropdown shows each board’s to-do count, omitting zero counts. Each board has separate cards. Notes and links share a global tag library and recent-tag history across all boards. Your selected board is remembered; open drafts are kept while switching within the page. Existing cards remain on **My board**.
+
+The theme button in the top bar switches between light mode and a Spotify-inspired dark palette. It follows your system preference initially and remembers your choice. Icons are from the official `@phosphor-icons/vue` package.
+
+Notes and links support tags. Links have tags instead of a details field. Type a tag and press Enter or click a recent suggestion; autocomplete uses the same global tags for notes and links. Recent suggestions show the most recently saved tags first and persist across visits. Click a tag on a card or use the Notes or Links column tag dropdown to filter. Tag names are reused without case-sensitive duplicates.
+
+Click **+** in a column (or **Add a…** below its cards). An inline form opens with the title focused. Add a title, text, and a URL for links, then save. Escape closes the form; Cmd/Ctrl+Enter saves it. Each column can hold its own draft.
+
+Drag a card by its six-dot handle to another card in the same column. Drop on a card in the same column to move into its position, or into To-dos / Notes to change its type. You can also focus the handle and use the up/down arrow keys. Drag cards between To-dos and Notes to convert them, preserving their text and attachments. With the drag handle focused, Right moves a to-do into Notes and Left moves a note into To-dos. Links stay in their own column. Clear search and turn off the relevant completion or tag filter before reordering that column so the whole column is visible.
+
+To-dos support completion and optional due dates. Search covers titles, text, and URLs. Cards can be edited or deleted; deletion asks for confirmation. Order and content persist in MySQL.
+
+## Local setup
+
+1. Point the MAMP virtual host `work.localhost` at this directory, with PHP 8.2+ and PDO MySQL enabled.
+2. For a fresh installation, run `database/schema.sql` against MySQL. For an existing installation, run `php database/migrate.php` to add boards and tags without replacing existing cards.
+3. Database settings are in `config/database.php`. Defaults use the MAMP MySQL socket if present and requires database credentials through environment variables or the ignored local override. Override them with environment variables (`DB_HOST`, `DB_PORT`, `DB_SOCKET`, `DB_USER`, `DB_PASSWORD`) or an untracked `config/database.local.php` returning an associative array with `host`, `port`, `socket`, `username`, and `password` keys. Set `socket` to an empty string to use TCP.
+4. Run `npm install` then `npm run build`.
+5. Open http://work.localhost.
+
+PHP reads the Vite manifest and serves the built assets in `dist`; no Node server is needed to use the board. After changing Vue or CSS, run `npm run build` again. Fonts use Google Fonts with local sans-serif fallbacks. This is a single-user local app without a login.
+
+Clicking a link title or URL moves that link to the top of its column. Creating or updating a note, including changing its images, moves that note to the top. Card action buttons use icons with hover labels. These orders are saved in MySQL.
+
+## Weather and stocks
+
+A column immediately left of To-dos contains separate Weather and Stocks modules, with Weather first. Weather is for Flushing, NY (11358). Weather includes current conditions, the current hour and remaining hourly forecasts for today (past hours are hidden automatically), and the following seven days. Clear/sunny, cloudy, rain, snow, and storm conditions use Phosphor icons and text labels. Temperatures are Fahrenheit. Forecasts refresh every 15 minutes and use Open-Meteo, with a timestamp and a saved-data label if the feed is unavailable.
+
+Use the eye icon beside the stock refresh icon in the Stocks module to control TSLA, SPCX, ANT, and NVDA quotes; the choice is remembered. Quotes check Yahoo Finance every 15 seconds while visible. Hiding quotes or backgrounding the page stops polling. The footer shows the latest market timestamp and quote session once. The main change uses the current quote’s session: regular trading compares with the previous close, while pre-market, after-hours, and overnight compare with the latest regular-session price. An outside-hours quote also shows the regular-session change on a secondary line. The feed can be delayed; checking every 15 seconds does not guarantee a new price. A shared 15-second server cache reduces duplicate requests across tabs. Failed requests retain available quotes with a saved-quote label. Prices and timestamps are never fabricated.
+
+`api/weather.php` and `api/stocks.php` proxy the feeds, with short-lived caches in PHP's temporary directory. No API key is required for these public feeds. Internet access is needed to refresh weather and quotes.
+
+## Note editing
+
+To-do details and note text editors start at 360px tall. Saved note descriptions are capped at 250px with an ellipsis for overflow. The expand/collapse icon overrides that cap to show the full description without editing. The note copy icon copies only the complete description as plain text. Link cards have a matching copy-URL icon. Saving a note edit preserves the Notes column’s scroll position. The eye icon beside the To-dos + button toggles completed cards; its setting survives refreshes.
+
+## Pins and URL capture
+
+The pushpin beside a card’s drag handle pins it above unpinned cards. To-dos, notes, and links can all be pinned. Automatic note/link ordering respects pins, and you can reorder cards inside their pinned or unpinned group. Moving a card between To-dos and Notes preserves its pin.
+
+Paste a complete HTTP(S) URL or a `www.` address while the board is idle to open a new-link form with the URL filled and the title focused. This does not intercept pasting into input fields, open forms, or dialogs.
+
+## Keyboard shortcuts
+
+- `/` or Cmd/Ctrl+K focuses and selects the board search field.
+- Alt+T opens a new to-do, Alt+N a note, and Alt+L a link (Option is Alt on Mac).
+- Creation shortcuts leave existing drafts intact and focus their title field if already open. They do not run inside text fields or open dialogs. Cmd/Ctrl+K can refocus search while typing.
+- Existing form shortcuts remain: Escape closes a card form and Cmd/Ctrl+Enter saves it.
+
+## Image attachments
+
+Drag one or more image files from your computer onto a to-do or note card to attach them. Use **Add images** beside Edit on a card or in its form to choose files instead. New-card images stay in the draft until the card is saved. Attachments are stored in MySQL and stay with their card across refreshes.
+
+Click a thumbnail to open the full image in a modal. Use the zoom icon or click the image to toggle actual size; use Escape or the close button to close it. The thumbnail’s remove button appears on hover or keyboard focus (and remains visible on touch screens) and asks before permanently deleting an image. Deleting a card removes its attachments too.
+
+Supported formats are PNG, JPEG, GIF, WebP, and AVIF, with up to 20 images per card and 10 MB per image (40 megapixels maximum). `.user.ini` sets PHP’s upload limits; PHP may take a few minutes to pick up changes. Existing installations should run `php database/migrate.php`. `python3 scripts/check-images.py` verifies uploads and cleanup using temporary cards.
+
+## Timers and alarms
+
+The right column is 220px wide on desktop, with compact controls. Timers are above alarms. These are shared across boards, so switching boards keeps every active countdown and alarm visible. The toolbar shows the current date and a live 12-hour clock.
+
+- Timers accept hours and minutes (minimum one minute), count down from the saved end time, show when they will sound while running, and sort by original duration, shortest first, including stopped timers. Click a stopped timer’s time to start it; click a running timer’s time to stop and reset it. Every timer also has Stop, Restart, Edit, and Delete controls. The pencil beside the trash icon opens its existing settings. Changing a running timer’s duration restarts it; changing only its label keeps the current countdown. Stopped timers stay stopped after editing. Stop silences the timer and resets its display to the original duration without starting it; Restart begins its original saved duration again. Timers can also be permanently trashed.
+- Alarms accept hour, minutes, AM/PM, and either a one-time next occurrence or recurring weekdays. Recurring alarms display the next occurrence, using “Today” when applicable. The pencil beside the trash icon edits the label, time, and repeat days; off alarms stay off after editing. Click an enabled alarm’s large time display to switch it off and silence it. The on/off switch also disables scheduling and silences a ringing alarm. Alarms sort by time of day and stay in place when switched on or off.
+- Timer alerts use a repeating double-beep. Alarms use a repeating three-note chime. Both repeat until stopped, switched off, or deleted. Sound previews are available for both.
+- Audio enables automatically on your first click or keypress after opening or refreshing the site. There is no sound-enable button; the speaker icons in the section headers preview each sound. Keep the tab open and the computer awake for timely sound. A closed or suspended browser cannot sound an alarm; overdue entries alert when the page resumes. Times and schedules persist in MySQL, with alarms scheduled in the timezone used when created.
+- Stopping a recurring alarm silences the current occurrence and schedules the next selected day. Stopping a one-time alarm acknowledges that occurrence without switching the alarm off. Its switch remains on and it stays silent; toggling it off and on schedules the next available occurrence. A one-time alarm set to a time that has already passed today runs at that time tomorrow. The trash button permanently deletes the timer or alarm.
+
+Run `php database/migrate.php` after upgrading to install the time entries table. `php scripts/check-schedules.php` checks schedule edge cases, and `python3 scripts/check-times.py` verifies the local API using temporary timers and alarms that it removes afterward.
+
+## Files
+
+- `src/App.vue`: board, inline forms, search, completion, and reordering
+- `src/style.css`: responsive layout and styles
+- `api/index.php`: JSON CRUD and transactional ordering
+- `database/schema.sql`: MySQL schema
+- `config/database.php`: local database connection settings
+
+## Verify
+
+Run `npm run build` and `php -l api/index.php`. With MAMP running, `python3 scripts/check-api.py` exercises CRUD, date and URL validation, completion, ordering, and column restrictions. It removes its own temporary cards and restores the original to-do order. Run this check when the board is not being edited elsewhere. `python3 scripts/check-boards.py` verifies board isolation, tags, and recency using temporary boards, then removes those test records through the local database connection.
+
+
+### Focused notes, scratchpad, checklists and recovery
+
+- New/editing notes have an expand icon. It opens an opaque full-viewport editor with the dashboard hidden and inaccessible behind a native modal. Collapse preserves the draft; Save or Cancel closes the editor.
+- The Scratchpad module above Weather in the left column provides a shared brain dump across all boards, with an expand button for a larger editor. Text autosaves to MySQL after typing pauses; conflicting saves from another tab are rejected with a visible message.
+- To-dos support up to 100 checklist steps, editable in their form and individually checkable on the card, with a completion count. Checking steps does not complete the parent to-do automatically.
+- Deleting a card shows Undo delete. Recovery retains card IDs, tags, checklists, pins and images for 24 hours; the undo stack survives refresh in this browser. Expired deleted cards are purged on a later card deletion. Timers/alarms and individual attachment removal retain their existing permanent-delete behavior.
+- Existing installations: run `php database/migrate.php` for the additive checklist, deletion-recovery and scratchpad tables/columns before building.
+
+Desktop column widths: drag a divider to transfer width between neighboring columns (220px minimum). The Timers/Alarms outer edge stays anchored to the right. Widths are remembered in this browser. Arrow keys adjust by 10px, Shift+Arrow by 50px, Home selects the minimum, and double-click restores the default width. Widths fit the available viewport; horizontal scrolling is used only when the five minimum widths cannot fit.
+
+Ambient sounds module above Scratchpad: Rain with thunder, a ten-minute Rain loop, and Wild lake with birds use bundled real field recordings. White noise uses a sourced audio track; Brown noise uses the original local generator. All five options loop continuously until paused. Recording attribution/license links appear in the player, with full credits in `public/audio/CREDITS.md`. OGG recordings and MP3 fallbacks are served locally, without a third-party stream. Sound, volume, collapsed state and intended playing/paused state persist across refresh. Previously playing audio resumes automatically when browser autoplay permissions allow it; otherwise the player keeps the saved intent, shows a resume message and retries on the next page interaction. Explicitly pausing remains paused after refresh. Ambient audio is independent of timer/alarm sound.
+
+Tools opens from the wrench beside Search or Cmd+Shift+K (Ctrl+Shift+K elsewhere). The wide modal shows Calculator, Random strings, Lorem ipsum, String Case & Slugifier, Ratio Calculator and Image Eyedropper as five cards per row on desktop, with fewer columns on smaller screens. It remembers the last-used card and focuses that tool when reopened. Escape closes it and returns focus. Calculator supports arithmetic, parentheses, powers and percentages without eval, with the last five calculations saved locally. Random strings generates five cryptographically random alphanumeric strings, with remembered lengths of 8, 10, 12 or 16 characters with individual/copy-all actions. Lorem ipsum offers one-click buttons that immediately copy one/two sentences or one/two paragraphs, and remembers the last-used length. Everything runs locally in the browser.
+
+
+Tool cards stretch to equal heights within each row; rows size independently. Drag their grip handles to reorder, or use arrow keys on a focused grip; order is remembered in this browser. The last-used card, random-string length, Lorem copy length, case input, ratio settings/history and color-history limit persist locally.
+
+- String Case & Slugifier copies kebab-case, camelCase, snake_case or CONSTANT_CASE with one click.
+- Ratio Calculator offers 16:9, 4:3, 1:1 and 21:9 presets, custom ratios and swap. Editing either pixel dimension calculates the other; the calculated value has a copy icon. Up to five recent calculations are saved.
+- Image Eyedropper accepts an image file, a dropped image, or an image pasted while the card is selected. Hover displays the pixel's hex and an 11× magnified pixel preview with a selection marker; click saves/copies it. Color history is remembered automatically, retaining the previously configured limit (10 by default); the history controls are hidden. Transparent pixels include alpha in the hex. Images are processed only in-browser and are not uploaded. The latest valid uploaded, dropped or pasted image is stored as its original blob in IndexedDB and restored after refresh. Supported limits: 20 MB and 40 megapixels.
+
+Tools copy confirmations and reorder status appear in the center of the sticky modal header, between Tools and Close.
+
+
+DNS Tools:
+- DNS Propagation uses Globalping DNS measurements from probes requested in the US, Germany, Brazil, Singapore, Australia and South Africa. Actual city, country, resolver, IP addresses, TTLs and query times are shown. A/AAAA selection, copying and saved inputs are supported. Measurements are asynchronous, polled every 1.5 seconds for up to 30 seconds, with a Resume option for unfinished probes. Provider rate limits and unavailable probes are reported rather than inventing results.
+- DNS Records uses Google Public DNS over HTTPS, querying A, AAAA, CNAME, MX, TXT, NS, SOA, CAA, SRV, HTTPS, DS and DNSKEY, plus TXT at _dmarc and A/AAAA at www. Results include TTL, response status, returned aliases/signatures and resolver-authenticated DNSSEC flags. Empty types are optional. DNS cannot enumerate every name or unknown DKIM selector; enter a specific hostname to check those records.
+- Both use fixed upstream HTTPS endpoints through `api/dns.php`; user domains are DNS query parameters, never arbitrary HTTP fetch targets. No API keys or database migration required.
+- Service documentation: https://blog.globalping.io/run-dns-lookup-dig-with-http-using-globalping-api/ and https://developers.google.com/speed/public-dns/docs/doh/json
+
+
+macOS wrapper: see [work-app-wrapper/README.md](work-app-wrapper/README.md) for the local Swift/WebKit app, build instructions, shortcuts and background-timer limitations. Build it with `./work-app-wrapper/build.sh`; the output is `work-app-wrapper/build/Work.app`.

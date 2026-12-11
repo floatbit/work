@@ -1,0 +1,43 @@
+# Work for macOS
+
+A small AppKit/WKWebView app that opens **http://work.localhost/**. The Vue website, PHP APIs, MySQL database and browser version continue to work as before. No paid developer account, third-party runtime, or Xcode project is required for this local build.
+
+## Build and use
+
+Requires macOS 13 or later and Apple Command Line Tools (`xcode-select --install` if missing).
+
+```sh
+cd work-app-wrapper
+./build.sh
+open build/Work.app
+```
+
+Drag `build/Work.app` to Applications to install it, then launch it from Applications or add it to the Dock. The build targets this Mac’s architecture and is ad-hoc signed for personal local use; it is not Developer ID signed or notarized for public distribution.
+
+Start the existing MAMP web server and MySQL before opening Work. If the website cannot load, the app displays Retry and Open MAMP. Opening MAMP does not automatically start its servers; start them in MAMP, then Retry.
+
+## Behavior
+
+- Dashboard links stay in Work. External links open in your default browser (set Firefox as your macOS default if desired).
+- Command-R refreshes the website. Website updates need a refresh, not a wrapper rebuild.
+- Standard Copy, Paste, Cut, Select All and editing Undo/Redo work through macOS menus. The website’s search, Tools and new-card shortcuts remain available.
+- Image selection uses the native macOS file picker; WebKit handles dropped and pasted images.
+- Window size and position are remembered.
+- Closing the window keeps the app running. Click the Dock icon or choose File → Show Work (Command-0) to reopen it. Work → Quit Work (Command-Q) actually quits and stops its audio and timers.
+- Audio playback is configured not to require a play gesture. Website playback preferences still apply.
+- Browser-local settings and uploaded eyedropper images are stored in this app’s persistent WebKit data store, separate from Firefox. MySQL-backed data is shared.
+- File → Open in Browser opens the same dashboard in your default browser.
+
+## Limits
+
+This wrapper does not bundle or start PHP/MySQL, keep your Mac awake, provide system alarm scheduling, or coordinate audio with browser tabs. macOS/WebKit may throttle background or hidden pages; do not rely on a closed/minimized window for precise alarms. Keep the app visible and your Mac awake for important timers. Opening Work in the app and browser together may play sounds twice.
+
+Updates to the wrapper itself require rebuilding and replacing Work.app after quitting it. Keep the same bundle identifier (`local.work.dashboard`) to preserve its WebKit settings. Website changes require no app rebuild.
+
+## Files
+
+- `Sources/Work.swift`: window, menus, navigation policy, file picker and connection failure UI.
+- `Sources/MakeIcon.swift`: generates a matching green “w.” app icon locally using AppKit.
+- `Resources/Info.plist`: application metadata and a local HTTP exception for work.localhost.
+- `build.sh`: compiles, creates the app bundle and ad-hoc signs it.
+- `build/Work.app`: ready-to-run application (generated).
