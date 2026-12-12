@@ -28,3 +28,9 @@ if (!$db->query("SHOW COLUMNS FROM items LIKE 'deleted_at'")->fetch()) $db->exec
 $db->exec("CREATE TABLE IF NOT EXISTS scratchpad (id TINYINT PRIMARY KEY, content MEDIUMTEXT NOT NULL, version INT NOT NULL DEFAULT 0) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 $db->exec("INSERT IGNORE INTO scratchpad (id,content) VALUES (1,'')");
 echo "Checklists, undo delete and scratchpad ready.\n";
+
+$db->exec(file_get_contents(__DIR__ . '/settings-schema.sql'));
+echo "Shared application settings and eyedropper image ready.\n";
+
+if (!$db->query("SHOW COLUMNS FROM items LIKE 'archived'")->fetch()) $db->exec('ALTER TABLE items ADD archived TINYINT(1) NOT NULL DEFAULT 0');
+echo "Note archiving ready.\n";

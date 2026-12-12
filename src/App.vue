@@ -1,4 +1,5 @@
 <script setup>
+import { settingsStorage } from './settings-storage.js'
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { fitColumnWidths, resizeColumnPair } from './column-widths.js'
 import ColumnResizeHandle from './ColumnResizeHandle.vue'
@@ -12,20 +13,21 @@ import ImageAttachments from './ImageAttachments.vue'
 import CardActionMenu from './CardActionMenu.vue'
 import { linkify } from './linkify.js'
 import { pastedUrl } from './paste-url.js'
-import { PhCheck, PhNote, PhArrowUpRight, PhSquaresFour, PhPlus, PhX, PhMagnifyingGlass, PhDotsSixVertical, PhClock, PhPencilSimple, PhTrash, PhSun, PhMoon, PhArrowElbowDownLeft, PhTag, PhImage, PhPushPin, PhCopy, PhEye, PhEyeSlash, PhArrowsOutSimple, PhArrowsInSimple } from '@phosphor-icons/vue'
+import { PhCheck, PhNote, PhArrowUpRight, PhSquaresFour, PhPlus, PhX, PhMagnifyingGlass, PhDotsSixVertical, PhClock, PhPencilSimple, PhTrash, PhSun, PhMoon, PhArrowElbowDownLeft, PhTag, PhImage, PhPushPin, PhCopy, PhCaretUp, PhCaretDown, PhArchive, PhArrowUUpLeft, PhArrowsOutSimple, PhArrowsInSimple } from '@phosphor-icons/vue'
 const columns = [{ type: 'todo', name: 'To-dos', icon: PhCheck }, { type: 'note', name: 'Notes', icon: PhNote }, { type: 'link', name: 'Links', icon: PhArrowUpRight }]
 const items = ref([]), search = ref(''), hideDone = ref(stored('work-hide-completed')==='true'), loading = ref(true), busy = ref(false), error = ref(''), status = ref(''), forms = ref({}), deleting = ref(null), dragged = ref(null), over = ref(null)
 const defaultColumnWidths={info:250,todo:420,note:420,link:300,time:220}
 const columnWidths=ref((()=>{let saved={};try{saved=JSON.parse(stored('work-column-widths')||'{}')}catch{}return Object.fromEntries(Object.entries(defaultColumnWidths).map(([key,value])=>[key,Number.isFinite(saved?.[key])?Math.min(10000,Math.max(220,saved[key])):value]))})())
-watch(columnWidths,value=>remember('work-column-widths',JSON.stringify(value)),{deep:true})
+watch(columnWidths,value=>{if(!fittingColumns)remember('work-column-widths',JSON.stringify(value))},{deep:true,flush:'sync'})
 const columnWidthStyles=computed(()=>Object.fromEntries(Object.entries(columnWidths.value).map(([key,value])=>[`--column-${key}-width`,`${value}px`])))
 const columnLayout=ref(null),columnsFit=ref(false)
-let columnLayoutObserver
+let columnLayoutObserver, fittingColumns=false
 function fitColumns(){
   if(!columnLayout.value||!window.matchMedia('(min-width:1100px)').matches)return
   const budget=Math.floor(columnLayout.value.clientWidth)-72
   columnsFit.value=budget>=1100
-  columnWidths.value=fitColumnWidths(columnWidths.value,budget)
+  fittingColumns=true
+  try{columnWidths.value=fitColumnWidths(columnWidths.value,budget)}finally{fittingColumns=false}
 }
 function resizeColumn(key,width){columnWidths.value=resizeColumnPair(columnWidths.value,key,width)}
 function columnMaximum(key){const keys=['info','todo','note','link','time'];return columnWidths.value[key]+columnWidths.value[keys[keys.indexOf(key)+1]]-220}
@@ -47,6 +49,8 @@ async function toggleStep(item,index){
 }
 const expandedNotes=ref(new Set())
 watch(hideDone,value=>remember('work-hide-completed',String(value)))
+const showArchived=ref(stored('work-show-archived')==='true')
+watch(showArchived,value=>remember('work-show-archived',String(value)))
 function toggleNoteDescription(item) {const id=Number(item.id);if(expandedNotes.value.has(id))expandedNotes.value.delete(id);else expandedNotes.value.add(id)}
 async function copyUrl(item) {
   try{await navigator.clipboard.writeText(item.url||'');status.value='Link URL copied'}
@@ -54,7 +58,7 @@ async function copyUrl(item) {
 }
 const clock = ref(new Date())
 const dateLabel = computed(() => new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(clock.value))
-const timeLabel = computed(() => new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true }).format(clock.value))
+const timeLabel = computed(() => new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit', hour12: true }).format(clock.value))
 let clockInterval
 onMounted(() => { clockInterval = setInterval(() => clock.value = new Date(), 1000) })
 onUnmounted(() => clearInterval(clockInterval))
@@ -102,8 +106,8 @@ function tagKey(event, type) {
   if (event.key === 'Enter' || event.key === ',') { event.preventDefault(); event.stopPropagation(); addTag(type) }
 }
 const currentBoard = computed(() => boards.value.find(b => Number(b.id) === activeBoard.value)?.name || 'My board')
-function stored(key) { try { return localStorage.getItem(key) } catch { return null } }
-function remember(key, value) { try { localStorage.setItem(key, value) } catch { /* Storage can be disabled. */ } }
+function stored(key) { try { return settingsStorage.getItem(key) } catch { return null } }
+function remember(key, value) { try { settingsStorage.setItem(key, value) } catch { /* Storage can be disabled. */ } }
 const showStocks=ref(stored('work-show-stocks')!=='false')
 watch(showStocks,value=>remember('work-show-stocks',String(value)))
 const theme = ref(stored('work-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
@@ -150,8 +154,25 @@ async function initialize() {
   } catch (e) { loading.value = false; error.value = e.message }
 }
 const ordered = type => items.value.filter(x => x.type === type).sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(a.position) - Number(b.position) || Number(a.id) - Number(b.id))
-const visible = type => ordered(type).filter(x => !(hideDone.value && x.type === 'todo' && Number(x.completed)) && [x.title, x.content, x.url, ...(x.tags || [])].join(' ').toLowerCase().includes(search.value.toLowerCase()) && (!tagFilter.value[type] || (x.tags || []).some(t => t.toLowerCase() === tagFilter.value[type].toLowerCase())))
-const isFiltered = type => !!search.value || (type === 'todo' && hideDone.value) || !!tagFilter.value[type]
+const visible = type => ordered(type).filter(x => [x.title, x.content, x.url, ...(x.tags || [])].join(' ').toLowerCase().includes(search.value.toLowerCase()) && (!tagFilter.value[type] || (x.tags || []).some(t => t.toLowerCase() === tagFilter.value[type].toLowerCase())))
+const isFiltered = type => !!search.value || !!tagFilter.value[type]
+function cardGroups(type) {
+  const cards=visible(type)
+  const secondary=item=>type==='todo'?!!Number(item.completed):type==='note'?!!Number(item.archived):false
+  const groups=[{id:'active',cards:cards.filter(item=>!secondary(item)),open:true}]
+  if(type!=='link')groups.push({id:'inactive',label:type==='todo'?'Completed':'Archived',cards:cards.filter(secondary),open:type==='todo'?!hideDone.value:showArchived.value})
+  return groups
+}
+function toggleInactive(type) { if(type==='todo')hideDone.value=!hideDone.value;else showArchived.value=!showArchived.value }
+async function toggleArchive(item) {
+  if(busy.value)return
+  busy.value=true;error.value=''
+  try {
+    const result=await request('POST',{action:'archive',archived:!Number(item.archived)},item.id)
+    Object.assign(item,result.item);applyOrder('note',result.order)
+    status.value=Number(item.archived)?'Note archived':'Note restored'
+  }catch(e){error.value=e.message}finally{busy.value=false}
+}
 async function request(method = 'GET', data, id, resource) {
   const params = new URLSearchParams(resource ? { resource } : { board: String(activeBoard.value) })
   if (id) params.set('id', id)
@@ -180,9 +201,20 @@ async function addChecklistStep(index=forms.value.todo.checklist.length-1,event=
   await nextTick();document.querySelector(`#checklist-step-${target}`)?.focus()
 }
 function removeChecklistStep(index){const steps=forms.value.todo.checklist;steps.splice(index,1);if(!steps.length)steps.push({text:'',done:false})}
-async function open(type, item = null) {
+function editOnDoubleClick(event,item) {
+  if (!['todo','note'].includes(item.type) || busy.value || loading.value) return
+  if (event.target.closest('a,button,input,textarea,select,label,dialog,[contenteditable="true"],[role="button"]')) return
+  event.preventDefault()
+  if (forms.value[item.type]?.id === item.id) {
+    document.querySelector(`#title-${item.type}`)?.focus()
+    return
+  }
+  void open(item.type,item)
+}
+async function open(type, item = null, fullscreen = false) {
   if (busy.value) return
   if (forms.value[type] && !window.confirm('Discard the open draft in this column?')) return
+  if(type==='note')fullScreenNote.value=fullscreen
   forms.value[type] = item ? { ...item, checklist:(item.checklist||[]).map(x=>({...x})), tags: [...(item.tags || [])] } : { checklist:[], files: [], attachments: [], tags: [], type, title: '', content: '', url: '', due_date: '', completed: 0 }
   if(type==='todo'&&forms.value.todo.checklist.length<100&&forms.value.todo.checklist.at(-1)?.text.trim())forms.value.todo.checklist.push({text:'',done:false})
   if(type==='todo'&&!forms.value.todo.checklist.length)forms.value.todo.checklist.push({text:'',done:false})
@@ -332,13 +364,13 @@ onMounted(initialize)
       <div ref="columnLayout" class="board-with-time resizable-columns" :class="{'columns-fit':columnsFit}" :style="columnWidthStyles"><div class="resizable-main"><div class="resizable-shell info-shell"><ColumnResizeHandle label="information" :width="columnWidths.info" :default-width="defaultColumnWidths.info" :max="columnMaximum('info')" @resize="resizeColumn('info',$event)" /><aside class="info-column" aria-label="Clock, weather and stocks"><div class="info-clock-module info-module"><div class="toolbar-clock"><span class="date">{{dateLabel}}</span><time :datetime="clock.toISOString()">{{timeLabel}}</time></div><button class="theme-toggle" :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'" :title="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'" @click="toggleTheme"><PhSun v-if="theme === 'dark'" :size="20" /><PhMoon v-else :size="20" /></button></div><div class="info-module"><AmbientPlayer /></div><div class="info-module"><Scratchpad /></div><div class="info-module"><WeatherSidebar /></div><div class="info-module"><StockQuotes :visible="showStocks" @toggle="showStocks=!showStocks" /></div></aside></div><div class="board" :aria-busy="loading || busy">
         <section v-for="column in columns" :key="column.type" class="column" :class="[column.type,{'column-move-target':dropColumn===column.type}]" :aria-label="column.name" @dragover="columnDragOver($event,column.type)" @drop="columnDrop($event,column.type)" @dragleave="!$event.currentTarget.contains($event.relatedTarget) && (dropColumn=null)">
           <ColumnResizeHandle :label="column.name" :width="columnWidths[column.type]" :default-width="defaultColumnWidths[column.type]" :max="columnMaximum(column.type)" @resize="resizeColumn(column.type,$event)" />
-          <header class="column-heading"><div class="column-name"><span class="column-icon"><component :is="column.icon" :size="19" /></span><h2>{{ column.name }}</h2><span class="count">{{ ordered(column.type).length }}</span></div><div class="column-header-actions"><button v-if="column.type==='todo'" class="completed-toggle" :class="{'is-active':hideDone}" :aria-pressed="hideDone" :aria-label="hideDone?'Show completed to-dos':'Hide completed to-dos'" :title="hideDone?'Show completed to-dos':'Hide completed to-dos'" :disabled="busy" @click="hideDone=!hideDone"><PhEyeSlash v-if="hideDone" :size="18" /><PhEye v-else :size="18" /></button><button :id="`add-${column.type}`" class="add-icon" :disabled="loading || busy" :aria-label="`Add ${column.type}`" :title="`Add ${column.type} (Alt+${{todo:'T',note:'N',link:'L'}[column.type]})`" :aria-keyshortcuts="`Alt+${{todo:'T',note:'N',link:'L'}[column.type]}`" :aria-expanded="!!forms[column.type]" @click="open(column.type)"><PhPlus :size="21" /></button></div></header>
+          <header class="column-heading"><div class="column-name"><span class="column-icon"><component :is="column.icon" :size="19" /></span><h2>{{ column.name }}</h2><span class="count">{{ column.type==='todo' ? ordered('todo').filter(item=>!Number(item.completed)).length : column.type==='note' ? ordered('note').filter(item=>!Number(item.archived)).length : ordered(column.type).length }}</span></div><div class="column-header-actions"><button :id="`add-${column.type}`" class="add-icon" :disabled="loading || busy" :aria-label="`Add ${column.type}`" :title="`Add ${column.type} (Alt+${{todo:'T',note:'N',link:'L'}[column.type]})`" :aria-keyshortcuts="`Alt+${{todo:'T',note:'N',link:'L'}[column.type]}`" :aria-expanded="!!forms[column.type]" @click="open(column.type)"><PhPlus :size="21" /></button></div></header>
           <div class="column-body" tabindex="0" :aria-label="`${column.name} cards`">
 
           <label v-if="column.type !== 'todo' && (allTags(column.type).length || tagFilter[column.type])" class="tag-filter"><PhTag :size="16" /><span class="sr-only">Filter {{ column.name.toLowerCase() }} by tag</span><select v-model="tagFilter[column.type]" :aria-label="`Filter ${column.name.toLowerCase()} by tag`"><option value="">All tags</option><option v-for="tag in allTags(column.type)" :key="tag" :value="tag">{{ tag }}</option></select><button v-if="tagFilter[column.type]" aria-label="Clear tag filter" @click="tagFilter[column.type] = ''"><PhX :size="15" /></button></label>
           <Teleport defer to="#fullscreen-note" :disabled="column.type!=='note'||!fullScreenNote">
           <form v-if="forms[column.type]" class="card composer" @submit.prevent="save(column.type)" @keydown.esc.prevent="cancel(column.type)" @keydown.ctrl.enter.prevent="save(column.type)" @keydown.meta.enter.prevent="save(column.type)">
-            <div class="form-heading">{{ forms[column.type].id ? 'Edit' : 'New' }} {{ column.type === 'todo' ? 'to-do' : column.type }}<button v-if="column.type==='note'" type="button" class="note-fullscreen-toggle" :disabled="busy" :title="fullScreenNote?'Exit full screen':'Expand note to full screen'" :aria-label="fullScreenNote?'Exit full screen':'Expand note to full screen'" @click="fullScreenNote=!fullScreenNote"><PhArrowsInSimple v-if="fullScreenNote" :size="20" /><PhArrowsOutSimple v-else :size="20" /></button><button type="button" class="close" :disabled="busy" aria-label="Close form" @click="cancel(column.type)"><PhX :size="18" /></button></div>
+            <div class="form-heading">{{ forms[column.type].id ? 'Edit' : 'New' }} {{ column.type === 'todo' ? 'to-do' : column.type }}<button type="button" class="close" :disabled="busy" aria-label="Close form" @click="cancel(column.type)"><PhX :size="18" /></button></div>
             <p v-if="fullScreenNote&&column.type==='note'&&error" class="error" role="alert">{{error}}</p>
             <label :for="`title-${column.type}`" class="sr-only">Title</label><input :id="`title-${column.type}`" v-model="forms[column.type].title" class="title-input" placeholder="Give it a title…" required maxlength="255" :disabled="busy">
             <label v-if="column.type === 'link'" class="field-label">URL<input v-model="forms[column.type].url" type="url" placeholder="https://…" required maxlength="2048" :disabled="busy"></label>
@@ -358,17 +390,22 @@ onMounted(initialize)
           </form>
           </Teleport>
           <div v-if="loading" class="empty-state">Gathering your things…</div>
-          <div v-for="item in visible(column.type)" :key="item.id" class="card" :class="{ done: Number(item.completed), pinned: Number(item.pinned), dragging: dragged?.id === item.id, 'drop-target': over === item.id, 'image-drop-target': imageOver === item.id }" @dragover="dragOver($event, item)" @drop.stop="drop($event, item)" @dragleave="over === item.id && (over = null); imageOver === item.id && (imageOver = null)">
-            <div class="card-top"><button class="pin-card" :class="{'is-pinned':Number(item.pinned)}" :aria-pressed="!!Number(item.pinned)" :aria-label="`${Number(item.pinned)?'Unpin':'Pin'} ${item.title}`" :title="Number(item.pinned)?'Unpin card':'Pin card'" :disabled="busy" @click="togglePin(item)"><PhPushPin :size="15" :weight="Number(item.pinned)?'fill':'regular'" /></button><CardActionMenu :title="item.title" :disabled="busy"><button v-if="column.type==='note'&&item.content" :aria-expanded="expandedNotes.has(Number(item.id))" :aria-controls="`note-description-${item.id}`" :aria-label="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" :title="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" @click="toggleNoteDescription(item)"><PhArrowsInSimple v-if="expandedNotes.has(Number(item.id))" :size="15" /><PhArrowsOutSimple v-else :size="15" /><span>{{expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'}}</span></button><button v-if="column.type==='link'" :aria-label="`Copy URL of ${item.title}`" title="Copy URL" @click="copyUrl(item)"><PhCopy :size="15" /><span>Copy URL</span></button><button v-if="column.type==='note'" :aria-label="`Copy description of ${item.title}`" title="Copy description" @click="copyNote(item)"><PhCopy :size="15" /><span>Copy description</span></button><template v-if="column.type !== 'link'"><button :disabled="busy" :aria-label="`Add images to ${item.title}`" title="Add images" @click="imageRefs.get(item.id)?.openPicker()"><PhImage :size="15" /><span>Add images</span></button></template><button :disabled="busy" :aria-label="`Edit ${item.title}`" title="Edit" @click="open(column.type, item)"><PhPencilSimple :size="15" /><span>Edit</span></button><button :disabled="busy" :aria-label="`Delete ${item.title}`" title="Delete" @click="deleting = item"><PhTrash :size="15" /><span>Delete</span></button></CardActionMenu><button class="drag-handle" :draggable="!busy && (column.type!=='link' || !isFiltered(column.type))" :disabled="busy || (column.type==='link' && isFiltered(column.type))" :aria-label="column.type==='link'?'Drag to reorder; use arrow keys to move':'Drag to reorder or move between To-dos and Notes'" :title="column.type==='link'?'Drag within Links, or use ↑ and ↓':'Drag into To-dos / Notes, or use ← / → to move between them'" @dragstart="startDrag($event, item)" @dragend="dragged = null; over = null; dropColumn=null" @keydown.up.prevent="move(item, -1)" @keydown.down.prevent="move(item, 1)" @keydown.right.prevent="item.type==='todo' && moveCard(item,'note')" @keydown.left.prevent="item.type==='note' && moveCard(item,'todo')"><PhDotsSixVertical :size="20" /></button></div>
+          <template v-for="group in cardGroups(column.type)" :key="group.id">
+            <button v-if="group.id==='inactive'" class="card-accordion-toggle" :aria-expanded="group.open" :aria-controls="`${column.type}-inactive-cards`" @click="toggleInactive(column.type)"><PhCaretUp v-if="group.open" :size="16" weight="fill" /><PhCaretDown v-else :size="16" weight="fill" /><span>{{group.label}}</span><span class="count">{{group.cards.length}}</span></button>
+            <div v-show="group.open" :id="group.id==='inactive'?`${column.type}-inactive-cards`:undefined" class="card-group" :class="{'inactive-cards':group.id==='inactive'}">
+          <div v-for="item in group.cards" :key="item.id" class="card" @dblclick="editOnDoubleClick($event,item)" :class="{ done: Number(item.completed), pinned: Number(item.pinned), dragging: dragged?.id === item.id, 'drop-target': over === item.id, 'image-drop-target': imageOver === item.id }" @dragover="dragOver($event, item)" @drop.stop="drop($event, item)" @dragleave="over === item.id && (over = null); imageOver === item.id && (imageOver = null)">
+            <div class="card-top"><CardActionMenu :title="item.title" :disabled="busy"><button :disabled="busy" :aria-label="`Edit ${item.title}`" title="Edit" @click="open(column.type, item)"><PhPencilSimple :size="15" /><span>Edit</span></button><button v-if="column.type==='note'" :disabled="busy" :aria-label="`Edit full screen ${item.title}`" title="Edit full screen" @click="open('note',item,true)"><PhArrowsOutSimple :size="15" /><span>Edit full screen</span></button><button class="pin-menu-action" :class="{'is-pinned':Number(item.pinned)}" :aria-pressed="!!Number(item.pinned)" :aria-label="`${Number(item.pinned)?'Unpin':'Pin'} ${item.title}`" :title="Number(item.pinned)?'Unpin card':'Pin card'" :disabled="busy" @click="togglePin(item)"><PhPushPin :size="15" :weight="Number(item.pinned)?'fill':'regular'" /><span>{{Number(item.pinned)?'Unpin':'Pin'}}</span></button><button v-if="column.type==='note'&&item.content" :aria-expanded="expandedNotes.has(Number(item.id))" :aria-controls="`note-description-${item.id}`" :aria-label="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" :title="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" @click="toggleNoteDescription(item)"><PhArrowsInSimple v-if="expandedNotes.has(Number(item.id))" :size="15" /><PhArrowsOutSimple v-else :size="15" /><span>{{expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'}}</span></button><button v-if="column.type==='link'" :aria-label="`Copy URL of ${item.title}`" title="Copy URL" @click="copyUrl(item)"><PhCopy :size="15" /><span>Copy URL</span></button><button v-if="column.type==='note'" :aria-label="`Copy description of ${item.title}`" title="Copy description" @click="copyNote(item)"><PhCopy :size="15" /><span>Copy description</span></button><template v-if="column.type !== 'link'"><button :disabled="busy" :aria-label="`Add images to ${item.title}`" title="Add images" @click="imageRefs.get(item.id)?.openPicker()"><PhImage :size="15" /><span>Add images</span></button></template><button v-if="column.type==='note'" :disabled="busy" :aria-label="`${Number(item.archived)?'Unarchive':'Archive'} ${item.title}`" @click="toggleArchive(item)"><PhArrowUUpLeft v-if="Number(item.archived)" :size="15" /><PhArchive v-else :size="15" /><span>{{Number(item.archived)?'Unarchive note':'Archive note'}}</span></button><button :disabled="busy" :aria-label="`Delete ${item.title}`" title="Delete" @click="deleting = item"><PhTrash :size="15" /><span>Delete</span></button></CardActionMenu><button class="drag-handle" :draggable="!busy && (column.type!=='link' || !isFiltered(column.type))" :disabled="busy || (column.type==='link' && isFiltered(column.type))" :aria-label="column.type==='link'?'Drag to reorder; use arrow keys to move':'Drag to reorder or move between To-dos and Notes'" :title="column.type==='link'?'Drag within Links, or use ↑ and ↓':'Drag into To-dos / Notes, or use ← / → to move between them'" @dragstart="startDrag($event, item)" @dragend="dragged = null; over = null; dropColumn=null" @keydown.up.prevent="move(item, -1)" @keydown.down.prevent="move(item, 1)" @keydown.right.prevent="item.type==='todo' && moveCard(item,'note')" @keydown.left.prevent="item.type==='note' && moveCard(item,'todo')"><PhDotsSixVertical :size="20" /></button></div>
             <div class="card-title"><button v-if="column.type === 'todo'" class="check" :class="{ checked: Number(item.completed) }" :aria-label="Number(item.completed) ? 'Mark incomplete' : 'Mark complete'" :aria-pressed="!!Number(item.completed)" :disabled="busy" @click="toggle(item)"><PhCheck v-if="Number(item.completed)" :size="13" weight="bold" /></button><h3><a v-if="column.type === 'link'" :href="item.url" target="_blank" rel="noopener noreferrer" @click="floatLink(item)" @auxclick.middle="floatLink(item)">{{ item.title }} <PhArrowUpRight :size="18" /></a><template v-else>{{ item.title }}</template></h3></div>
             <p v-if="item.content && column.type !== 'link'" class="card-content" :class="{'description-expanded':column.type==='note'&&expandedNotes.has(Number(item.id))}" :id="column.type==='note'?`note-description-${item.id}`:undefined"><template v-for="(part,index) in linkify(item.content)" :key="index"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
             <div v-if="column.type==='todo'&&item.checklist?.length" class="card-checklist"><small>{{item.checklist.filter(x=>x.done).length}} / {{item.checklist.length}} done</small><label v-for="(step,index) in item.checklist" :key="index" :class="{'step-done':step.done}"><input type="checkbox" :checked="step.done" :disabled="busy" @change="toggleStep(item,index)"><span>{{step.text}}</span></label></div>
-            <a v-if="column.type === 'link'" class="link-url" :href="item.url" target="_blank" rel="noopener noreferrer" @click="floatLink(item)" @auxclick.middle="floatLink(item)">{{ item.url }}</a>
-            <div v-if="column.type !== 'todo' && item.tags?.length" class="tag-chips card-tags"><button v-for="tag in item.tags" :key="tag" class="tag-chip" :class="{ selected: tagFilter[column.type] === tag }" @click="tagFilter[column.type] = tagFilter[column.type] === tag ? '' : tag"><PhTag :size="12" />{{ tag }}</button></div>
+            <div v-if="column.type === 'note' && item.tags?.length" class="tag-chips card-tags"><button v-for="tag in item.tags" :key="tag" class="tag-chip" :class="{ selected: tagFilter[column.type] === tag }" @click="tagFilter[column.type] = tagFilter[column.type] === tag ? '' : tag"><PhTag :size="12" />{{ tag }}</button></div>
             <ImageAttachments v-if="column.type !== 'link'" :ref="el => el ? imageRefs.set(item.id,el) : imageRefs.delete(item.id)" :item="item" :board="activeBoard" :disabled="busy" :show-picker-button="false" @order="applyOrder(column.type,$event)" @change="updateImages(item,$event)" @busy="busy=$event" @error="error=$event" />
             <footer v-if="item.due_date" class="card-footer"><span class="due" :class="{ overdue: overdue(item) }"><PhClock :size="13" /> {{ dueLabel(item.due_date) }}</span></footer>
           </div>
-          <div v-if="!loading && !visible(column.type).length && !forms[column.type]" class="empty-state"><p>{{ isFiltered(column.type) ? 'No matching cards.' : column.type === 'todo' ? 'No to-dos yet.' : column.type === 'note' ? 'No notes yet.' : 'No links yet.' }}</p></div>
+            <div v-if="group.id==='active'&&!loading&&!group.cards.length&&!forms[column.type]" class="empty-state"><p>{{isFiltered(column.type)?'No matching active cards.':column.type==='todo'?'No open to-dos.':column.type==='note'?'No active notes.':'No links yet.'}}</p></div>
+            <p v-if="group.id==='inactive'&&!group.cards.length" class="inactive-empty">{{column.type==='todo'?'No completed to-dos.':'No archived notes.'}}</p>
+            </div>
+          </template>
           </div>
         </section>
       </div>

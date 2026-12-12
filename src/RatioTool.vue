@@ -1,10 +1,11 @@
 <script setup>
+import { settingsStorage } from './settings-storage.js'
 import { ref, watch, onUnmounted } from 'vue'
 import { PhCopy, PhLockSimple, PhArrowsLeftRight } from '@phosphor-icons/vue'
 import { matchingDimension } from './tools-utils.js'
 const emit=defineEmits(['copy'])
-function stored(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
-function remember(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
+function stored(key,fallback){try{return JSON.parse(settingsStorage.getItem(key))??fallback}catch{return fallback}}
+function remember(key,value){try{settingsStorage.setItem(key,JSON.stringify(value))}catch{}}
 const settings=stored('work-tools-ratio',{})
 const valid=value=>typeof value==='string'||typeof value==='number'
 const ratioWidth=ref(valid(settings.ratioWidth)?String(settings.ratioWidth):'16'),ratioHeight=ref(valid(settings.ratioHeight)?String(settings.ratioHeight):'9')

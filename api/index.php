@@ -71,6 +71,18 @@ try {
         $order=moveItemToTop($db,$id,$boardId,$type);$db->commit();
         $q=$db->prepare('SELECT * FROM items WHERE id=? AND board_id=? AND deleted_at IS NULL');$q->execute([$id,$boardId]);reply(['item'=>itemWithTags($q->fetch()),'order'=>$order]);
     }
+    if (($data['action'] ?? '') === 'archive') {
+        if ($method !== 'POST') reply(['error'=>'Use POST to archive a note.'],405);
+        $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT);
+        if (!isset($data['archived']) || !is_bool($data['archived'])) reply(['error'=>'Choose archived or active.'],422);
+        $db->beginTransaction();lockBoardOrder($db,$boardId);
+        $q=$db->prepare('SELECT type FROM items WHERE id=? AND board_id=? AND deleted_at IS NULL FOR UPDATE');$q->execute([$id,$boardId]);
+        if ($q->fetchColumn() !== 'note') {$db->rollBack();reply(['error'=>'Only notes can be archived.'],422);}
+        $q=$db->prepare('UPDATE items SET archived=? WHERE id=? AND board_id=? AND deleted_at IS NULL');$q->execute([(int)$data['archived'],$id,$boardId]);
+        $order=moveItemToTop($db,$id,$boardId,'note');$db->commit();
+        $q=$db->prepare('SELECT * FROM items WHERE id=? AND board_id=? AND deleted_at IS NULL');$q->execute([$id,$boardId]);
+        reply(['item'=>itemWithTags($q->fetch()),'order'=>$order]);
+    }
     if (($data['action'] ?? '') === 'move') {
         if($method!=='POST')reply(['error'=>'Use POST to move a card.'],405);
         $id=filter_var($_GET['id'] ?? null,FILTER_VALIDATE_INT);$target=$data['target_type']??'';
@@ -79,7 +91,7 @@ try {
         $q=$db->prepare('SELECT type FROM items WHERE id=? AND board_id=? AND deleted_at IS NULL FOR UPDATE');$q->execute([$id,$boardId]);$source=$q->fetchColumn();
         if(!$source){$db->rollBack();reply(['error'=>'Card no longer exists on this board.'],404);}
         if(!in_array($source,['todo','note'],true)){$db->rollBack();reply(['error'=>'Links must stay in the Links column.'],422);}
-        $q=$db->prepare('UPDATE items SET type=?,completed=0 WHERE id=? AND board_id=? AND deleted_at IS NULL');$q->execute([$target,$id,$boardId]);
+        $q=$db->prepare('UPDATE items SET type=?,completed=0,archived=0 WHERE id=? AND board_id=? AND deleted_at IS NULL');$q->execute([$target,$id,$boardId]);
         $order=moveItemToTop($db,$id,$boardId,$target);$db->commit();
         $q=$db->prepare('SELECT * FROM items WHERE id=? AND board_id=? AND deleted_at IS NULL');$q->execute([$id,$boardId]);
         reply(['item'=>itemWithTags($q->fetch()),'order'=>$order]);

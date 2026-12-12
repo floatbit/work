@@ -1,11 +1,12 @@
 <script setup>
+import { settingsStorage } from './settings-storage.js'
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { loadEyedropperImage, saveEyedropperImage } from './eyedropper-storage.js'
 import { PhImage, PhCopy } from '@phosphor-icons/vue'
 const props=defineProps({selected:Boolean})
 const emit=defineEmits(['copy'])
-function stored(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
-function remember(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
+function stored(key,fallback){try{return JSON.parse(settingsStorage.getItem(key))??fallback}catch{return fallback}}
+function remember(key,value){try{settingsStorage.setItem(key,JSON.stringify(value))}catch{}}
 const savedLimit=stored('work-tools-color-limit',10),limit=[5,10,20,50].includes(savedLimit)?savedLimit:10
 const savedColors=stored('work-tools-colors',[]),history=ref(Array.isArray(savedColors)?savedColors.filter(value=>/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(value)).slice(0,limit):[])
 const magnifier=ref(null),loupePosition=ref({left:'0px',top:'0px'})
@@ -18,7 +19,7 @@ async function loadFile(file,{persist=true,name}={}){
   if(file.size>20*1024*1024){error.value='Choose an image under 20 MB.';return}
   const current=++revision;loading.value=true;error.value=''
   const url=URL.createObjectURL(file)
-  try{const image=new Image();await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('This image could not be opened. Try PNG, JPEG or WebP.'));image.src=url});if(current!==revision)return;if(image.naturalWidth*image.naturalHeight>40000000)throw Error('Choose an image smaller than 40 megapixels.');const context=canvas.value?.getContext('2d',{willReadFrequently:true});if(!context)throw Error('Image color sampling is unavailable.');canvas.value.width=image.naturalWidth;canvas.value.height=image.naturalHeight;context.drawImage(image,0,0);hasImage.value=true;fileName.value=name||file.name||'Pasted image';hoverHex.value='';selectedHex.value='';if(persist){try{await saveEyedropperImage(file,fileName.value)}catch{if(current===revision)error.value='Image loaded, but this browser could not save it for refresh. Check available storage or private browsing settings.'}}}catch(e){if(current===revision)error.value=e.message}finally{URL.revokeObjectURL(url);if(current===revision)loading.value=false}
+  try{const image=new Image();await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('This image could not be opened. Try PNG, JPEG or WebP.'));image.src=url});if(current!==revision)return;if(image.naturalWidth*image.naturalHeight>40000000)throw Error('Choose an image smaller than 40 megapixels.');const context=canvas.value?.getContext('2d',{willReadFrequently:true});if(!context)throw Error('Image color sampling is unavailable.');canvas.value.width=image.naturalWidth;canvas.value.height=image.naturalHeight;context.drawImage(image,0,0);hasImage.value=true;fileName.value=name||file.name||'Pasted image';hoverHex.value='';selectedHex.value='';if(persist){try{await saveEyedropperImage(file,fileName.value)}catch{if(current===revision)error.value='Image loaded, but it could not be saved to the shared database. Upload it again to retry.'}}}catch(e){if(current===revision)error.value=e.message}finally{URL.revokeObjectURL(url);if(current===revision)loading.value=false}
 }
 function filePicked(event){const file=event.target.files?.[0];event.target.value='';void loadFile(file)}
 function onDrop(event){if(!event.dataTransfer?.types.includes('Files'))return;event.preventDefault();event.stopPropagation();dropping.value=false;void loadFile([...event.dataTransfer.files].find(file=>file.type.startsWith('image/'))||event.dataTransfer.files[0])}
@@ -38,7 +39,7 @@ function drawMagnifier(x,y,event){
 }
 function selectColor(hex){if(!hex)return;selectedHex.value=hex;history.value=[hex,...history.value.filter(value=>value.toUpperCase()!==hex)].slice(0,limit);emit('copy',hex,'Hex color')}
 defineExpose({dragOver,onDrop})
-onMounted(async()=>{document.addEventListener('paste',paste,true);const initialRevision=revision;loading.value=true;try{const saved=await loadEyedropperImage();if(revision===initialRevision&&saved?.blob instanceof Blob)await loadFile(saved.blob,{persist:false,name:saved.name})}catch{if(revision===initialRevision)error.value='Could not restore the last image from browser storage.'}finally{if(revision===initialRevision)loading.value=false}})
+onMounted(async()=>{document.addEventListener('paste',paste,true);const initialRevision=revision;loading.value=true;try{const saved=await loadEyedropperImage();if(revision===initialRevision&&saved?.blob instanceof Blob)await loadFile(saved.blob,{persist:false,name:saved.name})}catch{if(revision===initialRevision)error.value='Could not load the last image from the shared database.'}finally{if(revision===initialRevision)loading.value=false}})
 onUnmounted(()=>{revision++;document.removeEventListener('paste',paste,true)})
 </script>
 <template>

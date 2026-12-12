@@ -1,4 +1,5 @@
 <script setup>
+import { settingsStorage } from './settings-storage.js'
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { PhWrench, PhX, PhCalculator, PhShuffle, PhTextT, PhCopy, PhArrowClockwise, PhDotsSixVertical, PhTextAa, PhBoundingBox, PhEyedropper, PhGlobeHemisphereWest, PhListMagnifyingGlass } from '@phosphor-icons/vue'
 import StringCaseTool from './StringCaseTool.vue'
@@ -6,8 +7,8 @@ import RatioTool from './RatioTool.vue'
 import EyedropperTool from './EyedropperTool.vue'
 import DnsTool from './DnsTool.vue'
 import { calculate, randomStrings, loremIpsum, normalizeToolOrder, reorderTools } from './tools-utils.js'
-function stored(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
-function remember(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
+function stored(key,fallback){try{return JSON.parse(settingsStorage.getItem(key))??fallback}catch{return fallback}}
+function remember(key,value){try{settingsStorage.setItem(key,JSON.stringify(value))}catch{}}
 const tools=[{id:'calculator',label:'Calculator',icon:PhCalculator},{id:'strings',label:'Random strings',icon:PhShuffle},{id:'lorem',label:'Lorem ipsum',icon:PhTextT},{id:'case',label:'String Case & Slugifier',icon:PhTextAa},{id:'ratio',label:'Ratio Calculator',icon:PhBoundingBox},{id:'eyedropper',label:'Image Eyedropper',icon:PhEyedropper},{id:'dns-propagation',label:'DNS Propagation',icon:PhGlobeHemisphereWest},{id:'dns-records',label:'DNS Records',icon:PhListMagnifyingGlass}]
 const toolOrder=ref(normalizeToolOrder(stored('work-tools-order',[]),tools.map(tool=>tool.id)))
 const orderedTools=computed(()=>toolOrder.value.map(id=>tools.find(tool=>tool.id===id)))
@@ -35,9 +36,19 @@ watch(lastTool,value=>remember('work-tools-last',value))
 function useTool(id){lastTool.value=id}
 async function open(){if(document.querySelector('dialog[open]')&&!dialog.value.open)return;if(!dialog.value.open){returnFocus=document.activeElement;if(!strings.value.length)refreshStrings();dialog.value.showModal()}await focusTool()}
 function close(){dialog.value.close();notice.value='';returnFocus?.focus?.({preventScroll:true})}
-function shortcut(event){if(event.defaultPrevented||event.repeat||event.isComposing)return;if((event.metaKey||event.ctrlKey)&&event.shiftKey&&!event.altKey&&event.code==='KeyK'){if(document.querySelector('dialog[open]')&&!dialog.value?.open)return;event.preventDefault();void open()}}
-onMounted(()=>document.addEventListener('keydown',shortcut))
-onUnmounted(()=>document.removeEventListener('keydown',shortcut))
+function shortcut(event){
+  if(event.defaultPrevented||event.repeat||event.isComposing||event.altKey||!(event.metaKey||event.ctrlKey)||event.code!=='KeyK')return
+  if(event.shiftKey){
+    if(document.querySelector('dialog[open]')&&!dialog.value?.open)return
+    event.preventDefault()
+    if(dialog.value?.open)close();else void open()
+  }else if(dialog.value?.open){
+    event.preventDefault();close()
+    const field=document.querySelector('#board-search');field?.focus();field?.select()
+  }
+}
+onMounted(()=>document.addEventListener('keydown',shortcut,true))
+onUnmounted(()=>document.removeEventListener('keydown',shortcut,true))
 function evaluate(){error.value='';notice.value='';try{result.value=calculate(expression.value);history.value=[{expression:expression.value.trim(),result:result.value},...history.value].slice(0,5)}catch(e){result.value='';error.value=e.message}}
 async function reuse(entry){useTool('calculator');expression.value=entry.expression;result.value=entry.result;error.value='';await focusTool();dialog.value.querySelector('#tool-calculation')?.select()}
 function refreshStrings(){try{strings.value=randomStrings(5,stringLength.value);notice.value='';error.value=''}catch{error.value='Could not generate random strings in this browser.'}}

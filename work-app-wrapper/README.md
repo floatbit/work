@@ -25,7 +25,7 @@ Start the existing MAMP web server and MySQL before opening Work. If the website
 - Window size and position are remembered.
 - Closing the window keeps the app running. Click the Dock icon or choose File → Show Work (Command-0) to reopen it. Work → Quit Work (Command-Q) actually quits and stops its audio and timers.
 - Audio playback is configured not to require a play gesture. Website playback preferences still apply.
-- Browser-local settings and uploaded eyedropper images are stored in this app’s persistent WebKit data store, separate from Firefox. MySQL-backed data is shared.
+- Dashboard settings, Tools histories and the last eyedropper image are shared with Firefox through MySQL. Refresh to pick up changes made in another client. WebKit storage remains a local cache and migration source; native window size/position remain specific to this Mac app.
 - File → Open in Browser opens the same dashboard in your default browser.
 
 ## Limits

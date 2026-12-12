@@ -6,3 +6,10 @@ export function alarmDateLabel(timestamp, now, timezone) {
   }
   return new Intl.DateTimeFormat('en', { timeZone: timezone, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date)
 }
+
+export function alarmDaysLabel(days) {
+  const selected=[...new Set(days.map(Number))].sort((a,b)=>a-b)
+  if(selected.join(',')==='1,2,3,4,5')return 'Weekdays'
+  if(selected.join(',')==='0,6')return 'Weekends'
+  return selected.map(day=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][day]).join(', ')
+}

@@ -306,3 +306,23 @@ input:not([type]),input:is([type=text],[type=search],[type=url],[type=email],[ty
 [data-theme=dark] .card-action-menu button:last-child:hover{color:#ff9b91}
 .card:not(.composer) .card-title{padding-right:83px}
 .link .card:not(.composer) .card-title{padding-right:76px}
+
+.settings-startup{font:15px/1.6 system-ui;padding:40px;color:inherit}.settings-startup button,.settings-sync-error button{font:inherit;padding:5px 9px;border-radius:5px;background:#1ed760;color:#111}.settings-sync-error{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:2000;max-width:calc(100vw - 32px);padding:12px 16px;background:#fff3d3;color:#503a15;border:1px solid #c7a86d;border-radius:7px;font-size:13px;box-shadow:0 4px 20px #0003}.settings-sync-error button{margin-left:8px}
+.card:not(.composer) .card-title{padding-right:58px}
+.link .card:not(.composer) .card-title{padding-right:52px}
+.card-action-menu .pin-menu-action.is-pinned svg{color:var(--module-icon-color)}
+
+.card-accordion-toggle{display:flex;align-items:center;gap:8px;width:100%;padding:12px 2px 10px;margin-top:8px;border-top:1px solid #dce2d3;background:transparent;color:#69775e;text-align:left;font-family:inherit;font-size:13px;font-weight:600}
+.card-accordion-toggle:hover{color:#375d3f}
+.card-accordion-toggle .count{margin-left:auto;font-weight:400}
+.inactive-empty{padding:4px 2px 12px;font-size:13px;color:#859778}
+[data-theme=dark] .card-accordion-toggle{color:#aaa;border-color:#383838}
+[data-theme=dark] .card-accordion-toggle:hover{color:#eee}
+[data-theme=dark] .inactive-empty{color:#999}
+.alarm-off .time-label{color:#93a087}
+[data-theme=dark] .alarm-off .time-label{color:#888}
+/* Reserve the same right-hand toggle slot in every sidebar module. */
+.info-column .info-module header{align-items:flex-start}
+.info-column .info-module .weather-heading{padding:0}
+.info-column .info-module header button[aria-expanded]:not(.weather-location){display:grid;place-items:center;width:24px;height:27px;padding:0;flex:0 0 24px;align-self:flex-start}
+.info-column .weather-header-actions,.info-column .stock-header-actions,.info-column .scratchpad-header-actions{align-items:flex-start;flex-shrink:0}

@@ -1,9 +1,10 @@
 <script setup>
+import { settingsStorage } from './settings-storage.js'
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { PhCopy, PhArrowClockwise } from '@phosphor-icons/vue'
 const props=defineProps({mode:{type:String,required:true}}),emit=defineEmits(['copy'])
-function stored(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
-function remember(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
+function stored(key,fallback){try{return JSON.parse(settingsStorage.getItem(key))??fallback}catch{return fallback}}
+function remember(key,value){try{settingsStorage.setItem(key,JSON.stringify(value))}catch{}}
 const key=`work-tools-dns-${props.mode}`
 const savedDomain=stored(key+'-domain',''),domain=ref(typeof savedDomain==='string'?savedDomain:'')
 const savedType=stored(key+'-type','A'),recordType=ref(savedType==='AAAA'?'AAAA':'A'),showEmpty=ref(stored(key+'-empty',false)===true)

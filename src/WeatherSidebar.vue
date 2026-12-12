@@ -1,9 +1,10 @@
 <script setup>
+import { settingsStorage } from './settings-storage.js'
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
-import { PhSun,PhMoon,PhCloudSun,PhCloudMoon,PhCloud,PhCloudRain,PhCloudFog,PhCloudSnow,PhCloudLightning,PhArrowClockwise,PhCaretDown,PhEye,PhEyeSlash } from '@phosphor-icons/vue'
+import { PhSun,PhMoon,PhCloudSun,PhCloudMoon,PhCloud,PhCloudRain,PhCloudFog,PhCloudSnow,PhCloudLightning,PhArrowClockwise,PhCaretUp,PhCaretDown } from '@phosphor-icons/vue'
 import { weatherCondition } from './weather.js'
-const data=ref(null),loading=ref(true),error=ref(''),now=ref(new Date()),hourList=ref(null),expanded=ref((()=>{try{return localStorage.getItem('work-weather-expanded')!=='false'}catch{return true}})())
-watch(expanded,value=>{try{localStorage.setItem('work-weather-expanded',String(value))}catch{}})
+const data=ref(null),loading=ref(true),error=ref(''),now=ref(new Date()),hourList=ref(null),expanded=ref((()=>{try{return settingsStorage.getItem('work-weather-expanded')!=='false'}catch{return true}})())
+watch(expanded,value=>{try{settingsStorage.setItem('work-weather-expanded',String(value))}catch{}})
 const icons={sun:PhSun,moon:PhMoon,cloudSun:PhCloudSun,cloudMoon:PhCloudMoon,cloud:PhCloud,rain:PhCloudRain,fog:PhCloudFog,snow:PhCloudSnow,storm:PhCloudLightning}
 const zone='America/New_York'
 const today=computed(()=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now.value))
@@ -34,7 +35,7 @@ onUnmounted(()=>{clearInterval(refresh);clearInterval(clock);document.removeEven
 </script>
 <template>
   <section class="weather-panel" :class="{'weather-collapsed':!expanded}" aria-label="Weather for Flushing, NY 11358">
-    <header class="weather-heading"><button class="weather-location" :aria-expanded="expanded" :title="expanded?'Collapse weather':'Expand weather'" @click="expanded=!expanded"><strong class="weather-title"><PhCloudSun class="module-title-icon" :size="19" />Flushing, NY</strong><span v-if="expanded">11358 <PhCaretDown :size="12" /></span><span v-else-if="current" class="weather-compact-summary" :class="current.tone" :title="data?.stale?'Saved weather':''"><component :is="icons[current.icon]" :size="19" /><b>{{degree(current.temperature)}}F</b><span>{{current.label}}</span></span><span v-else>{{loading?'Loading weather…':'Weather unavailable'}}</span></button><div class="weather-header-actions"><button class="weather-refresh" :disabled="loading" aria-label="Refresh weather" title="Refresh weather" @click="load"><PhArrowClockwise :size="15" /></button><button class="weather-refresh" :aria-label="expanded?'Collapse weather':'Expand weather'" :title="expanded?'Collapse weather':'Expand weather'" :aria-expanded="expanded" @click="expanded=!expanded"><PhEye v-if="expanded" :size="17" /><PhEyeSlash v-else :size="17" /></button></div></header>
+    <header class="weather-heading"><button class="weather-location" :aria-expanded="expanded" :title="expanded?'Collapse weather':'Expand weather'" @click="expanded=!expanded"><strong class="weather-title"><PhCloudSun class="module-title-icon" :size="19" />Flushing, NY</strong><span v-if="expanded">11358</span><span v-else-if="current" class="weather-compact-summary" :class="current.tone" :title="data?.stale?'Saved weather':''"><component :is="icons[current.icon]" :size="19" /><b>{{degree(current.temperature)}}F</b><span>{{current.label}}</span></span><span v-else>{{loading?'Loading weather…':'Weather unavailable'}}</span></button><div class="weather-header-actions"><button v-if="expanded" class="weather-refresh" :disabled="loading" aria-label="Refresh weather" title="Refresh weather" @click="load"><PhArrowClockwise :size="15" /></button><button class="weather-refresh" :aria-label="expanded?'Collapse weather':'Expand weather'" :title="expanded?'Collapse weather':'Expand weather'" :aria-expanded="expanded" @click="expanded=!expanded"><PhCaretUp v-if="expanded" :size="17" /><PhCaretDown v-else :size="17" /></button></div></header>
     <div v-show="expanded" class="weather-content">
       <p v-if="error" class="weather-error" role="alert">{{error}}</p><p v-if="loading&&!data" class="weather-empty">Loading weather…</p>
       <template v-if="data">
