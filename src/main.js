@@ -3,6 +3,7 @@ import App from './App.vue'
 import SettingsSync from './SettingsSync.vue'
 import { initializeSettings } from './settings-storage.js'
 import './style.css'
+import './ink-theme.css'
 async function start() {
   const root=document.querySelector('#app')
   root.replaceChildren()

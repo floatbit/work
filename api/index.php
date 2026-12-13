@@ -45,6 +45,17 @@ try {
         $query = $db->prepare('INSERT INTO boards (name) VALUES (?)'); $query->execute([$name]);
         reply(['board' => ['id' => (int)$db->lastInsertId(), 'name' => $name]], 201);
     }
+    $trashResource=($_GET['resource']??'')==='trash';
+    if ($trashResource && $method==='GET') {
+        $scope=filter_var($_GET['board']??0,FILTER_VALIDATE_INT);
+        if ($scope===false || $scope<0) reply(['error'=>'Invalid board.'],422);
+        $db->exec('DELETE FROM items WHERE deleted_at<NOW()-INTERVAL 30 DAY');
+        $sql='SELECT i.*,b.name AS board_name,UNIX_TIMESTAMP(i.deleted_at)*1000 AS deleted_ms,UNIX_TIMESTAMP(i.deleted_at+INTERVAL 30 DAY)*1000 AS expires_ms FROM items i JOIN boards b ON b.id=i.board_id WHERE i.deleted_at IS NOT NULL AND i.deleted_at>=NOW()-INTERVAL 30 DAY';
+        $query=$db->prepare($sql.($scope?' AND i.board_id=?':'').' ORDER BY b.id,i.deleted_at DESC,i.id DESC');
+        $query->execute($scope?[$scope]:[]);
+        reply(['items'=>array_map('itemWithTags',$query->fetchAll())]);
+    }
+    if ($trashResource && ($method!=='POST'||($data['action']??'')!=='restore')) reply(['error'=>'Use POST to restore an item from Trash.'],405);
     $boardId = filter_var($_GET['board'] ?? 1, FILTER_VALIDATE_INT);
     if (!$boardId || $boardId < 1) reply(['error' => 'Invalid board.'], 422);
     $query = $db->prepare('SELECT id FROM boards WHERE id = ?'); $query->execute([$boardId]);
@@ -55,10 +66,15 @@ try {
     }
     if (($data['action'] ?? '') === 'restore') {
         if($method!=='POST')reply(['error'=>'Use POST to restore.'],405);
-        $q=$db->prepare('UPDATE items SET deleted_at=NULL,undo_token=NULL WHERE id=? AND board_id=? AND undo_token=? AND deleted_at>=NOW()-INTERVAL 24 HOUR');
-        $q->execute([(int)($_GET['id']??0),$boardId,$data['token']??'']);
-        if(!$q->rowCount())reply(['error'=>'This card can no longer be restored.'],404);
-        $q=$db->prepare('SELECT * FROM items WHERE id=? AND board_id=?');$q->execute([(int)$_GET['id'],$boardId]);reply(['item'=>itemWithTags($q->fetch())]);
+        $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT);
+        if (!$id) reply(['error'=>'Invalid item.'],422);
+        if (!$trashResource && !is_string($data['token']??null)) reply(['error'=>'Invalid recovery token.'],422);
+        $db->beginTransaction();lockBoardOrder($db,$boardId);
+        $q=$db->prepare('UPDATE items SET deleted_at=NULL,undo_token=NULL WHERE id=? AND board_id=? AND deleted_at IS NOT NULL AND deleted_at>=NOW()-INTERVAL 30 DAY'.($trashResource?'':' AND undo_token=?'));
+        $args=[$id,$boardId];if(!$trashResource)$args[]=$data['token'];$q->execute($args);
+        if(!$q->rowCount()){$db->rollBack();reply(['error'=>'This item was already restored or its 30-day recovery period has expired.'],404);}
+        $db->commit();
+        $q=$db->prepare('SELECT * FROM items WHERE id=? AND board_id=?');$q->execute([$id,$boardId]);reply(['item'=>itemWithTags($q->fetch())]);
     }
     if (($data['action'] ?? '') === 'pin') {
         if($method!=='POST')reply(['error'=>'Use POST to pin a card.'],405);
@@ -123,7 +139,7 @@ try {
     if ($method === 'DELETE') {
         if (!$id) reply(['error' => 'Invalid item.'], 422);
         $token=bin2hex(random_bytes(32));
-        $db->exec('DELETE FROM items WHERE deleted_at<NOW()-INTERVAL 24 HOUR');
+        $db->exec('DELETE FROM items WHERE deleted_at<NOW()-INTERVAL 30 DAY');
         $query = $db->prepare('UPDATE items SET deleted_at=NOW(),undo_token=? WHERE id = ? AND board_id = ? AND deleted_at IS NULL'); $query->execute([$token,$id, $boardId]);
         if (!$query->rowCount()) reply(['error' => 'Item no longer exists.'], 404);
         reply(['ok' => true,'token'=>$token]);
@@ -142,7 +158,7 @@ try {
     if (!in_array($type, ['todo', 'note', 'link'], true) || !$title || mb_strlen($title) > 255 || strlen($content) > 60000) reply(['error' => 'Add a title (up to 255 characters) and keep text under 60 KB.'], 422);
     if ($type === 'link' && (strlen($url) > 2048 || !filter_var($url, FILTER_VALIDATE_URL) || !in_array(strtolower(parse_url($url, PHP_URL_SCHEME) ?? ''), ['http', 'https'], true))) reply(['error' => 'Enter a valid http or https URL.'], 422);
     if ($due && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) || date('Y-m-d', strtotime($due)) !== $due)) reply(['error' => 'Enter a valid due date.'], 422);
-    $tags = in_array($type, ['note', 'link'], true) ? ($data['tags'] ?? []) : [];
+    $tags = $data['tags'] ?? [];
     if (!is_array($tags) || count($tags) > 20) reply(['error' => 'Use up to 20 tags per card.'], 422);
     $normalized = [];
     foreach ($tags as $tag) {
@@ -169,7 +185,7 @@ try {
     } else {
         $query = $db->prepare('UPDATE items SET title=?, content=?, url=?, completed=?, due_date=?, tags=?, checklist=? WHERE id=? AND board_id=? AND deleted_at IS NULL'); $query->execute(array_merge($values, [$id, $boardId]));
     }
-    if (in_array($type, ['note', 'link'], true)) {
+    if (in_array($type, ['todo', 'note', 'link'], true)) {
         $tagQuery = $db->prepare('INSERT INTO global_tags (name, last_used_at) VALUES (?, CURRENT_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE last_used_at=CURRENT_TIMESTAMP(6)');
         foreach ($tags as $tag) $tagQuery->execute([$tag]);
     }

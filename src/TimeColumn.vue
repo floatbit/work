@@ -2,7 +2,7 @@
 import CardActionMenu from './CardActionMenu.vue'
 import { alarmDateLabel, alarmDaysLabel } from './time-labels.js'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
-import { PhTimer, PhAlarm, PhPlus, PhTrash, PhX, PhSpeakerHigh, PhStop, PhArrowCounterClockwise, PhPencilSimple } from '@phosphor-icons/vue'
+import { PhTimer, PhAlarm, PhPlus, PhTrash, PhX, PhStop, PhArrowCounterClockwise, PhPencilSimple } from '@phosphor-icons/vue'
 const entries = ref([]), now = ref(Date.now()), busy = ref(false), error = ref(''), form = ref(null), soundReady = ref(false), editingId = ref(null), editingTimezone = ref(null)
 const timer = ref({ label: '', hours: '', minutes: '' })
 const alarm = ref({ label: '', hour: '', minute: '', period: 'AM', recurring: false, days: [1,2,3,4,5] })
@@ -76,7 +76,6 @@ function pattern(kind) {
   if (kind === 'timer') { note(880,t,.17,'square',.06);note(880,t+.27,.17,'square',.06) }
   else { note(523.25,t,.24);note(659.25,t+.25,.24);note(783.99,t+.5,.35) }
 }
-async function preview(kind) { await enableSound(); pattern(kind) }
 function silence() { clearInterval(pulseInterval);pulseInterval=null;for(const node of oscillators) { try { node.stop() } catch {} } oscillators.clear() }
 function startSound() {
   if (pulseInterval || !soundReady.value || !ringing.value.length) return
@@ -126,7 +125,7 @@ onUnmounted(() => {disposed=true;clearInterval(tickInterval);clearInterval(pollI
   <aside class="time-column" aria-label="Timers and alarms">
     <div v-if="error" role="alert" class="time-error">{{ error }}<button aria-label="Dismiss timer error" @click="error='' "><PhX :size="14" /></button></div>
     <section class="time-section" aria-label="Timers">
-      <header class="column-heading"><div class="column-name"><PhTimer :size="20" /><h2>Timers</h2></div><div class="time-header-actions"><button class="sound-preview" aria-label="Test timer sound" title="Test timer sound" @click="preview('timer')"><PhSpeakerHigh :size="15" /></button><button class="add-icon" title="Add timer" aria-label="Add timer" :disabled="busy" @click="open('timer')"><PhPlus :size="19" /></button></div></header>
+      <header class="column-heading"><div class="column-name"><span class="column-icon"><PhTimer :size="19" /></span><h2>Timers</h2></div><div class="time-header-actions"><button class="add-icon" title="Add timer" aria-label="Add timer" :disabled="busy" @click="open('timer')"><PhPlus :size="21" /></button></div></header>
       <form v-if="form==='timer'" class="time-form" @submit.prevent="save('timer')" @keydown.esc.prevent="form=null">
         <div class="time-form-heading">{{editingId?'Edit timer':'New timer'}}</div><label :for="'timer-label'">Label <span>(optional)</span></label><input id="timer-label" v-model="timer.label" maxlength="100" :disabled="busy" placeholder="Timer name">
         <div class="duration-fields"><label>Hours<input v-model.number="timer.hours" type="number" min="0" max="999" :disabled="busy"></label><label>Minutes<input v-model.number="timer.minutes" type="number" min="0" max="59" :disabled="busy"></label></div>
@@ -141,7 +140,7 @@ onUnmounted(() => {disposed=true;clearInterval(tickInterval);clearInterval(pollI
       <p v-if="!timers.length && form!=='timer'" class="time-empty">No timers.</p>
     </section>
     <section class="time-section" aria-label="Alarms">
-      <header class="column-heading"><div class="column-name"><PhAlarm :size="20" /><h2>Alarms</h2></div><div class="time-header-actions"><button class="sound-preview" aria-label="Test alarm sound" title="Test alarm sound" @click="preview('alarm')"><PhSpeakerHigh :size="15" /></button><button class="add-icon" title="Add alarm" aria-label="Add alarm" :disabled="busy" @click="open('alarm')"><PhPlus :size="19" /></button></div></header>
+      <header class="column-heading"><div class="column-name"><span class="column-icon"><PhAlarm :size="19" /></span><h2>Alarms</h2></div><div class="time-header-actions"><button class="add-icon" title="Add alarm" aria-label="Add alarm" :disabled="busy" @click="open('alarm')"><PhPlus :size="21" /></button></div></header>
       <form v-if="form==='alarm'" class="time-form" @submit.prevent="save('alarm')" @keydown.esc.prevent="form=null">
         <div class="time-form-heading">{{editingId?'Edit alarm':'New alarm'}}</div><label for="alarm-label">Label <span>(optional)</span></label><input id="alarm-label" v-model="alarm.label" maxlength="100" :disabled="busy" placeholder="Alarm name">
         <div class="alarm-clock-fields"><label>Hour<input v-model.number="alarm.hour" type="number" min="1" max="12" required :disabled="busy"></label><label>Min<input v-model.number="alarm.minute" type="number" min="0" max="59" :disabled="busy"></label><label><span class="sr-only">AM or PM</span><select v-model="alarm.period" aria-label="AM or PM" :disabled="busy"><option>AM</option><option>PM</option></select></label></div>

@@ -11,11 +11,13 @@ import WeatherSidebar from './WeatherSidebar.vue'
 import StockQuotes from './StockQuotes.vue'
 import ImageAttachments from './ImageAttachments.vue'
 import CardActionMenu from './CardActionMenu.vue'
+import TrashModal from './TrashModal.vue'
+import { themes, resolveTheme, applyTheme } from './themes.js'
 import { linkify } from './linkify.js'
 import { pastedUrl } from './paste-url.js'
-import { PhCheck, PhNote, PhArrowUpRight, PhSquaresFour, PhPlus, PhX, PhMagnifyingGlass, PhDotsSixVertical, PhClock, PhPencilSimple, PhTrash, PhSun, PhMoon, PhArrowElbowDownLeft, PhTag, PhImage, PhPushPin, PhCopy, PhCaretUp, PhCaretDown, PhArchive, PhArrowUUpLeft, PhArrowsOutSimple, PhArrowsInSimple } from '@phosphor-icons/vue'
+import { PhCheck, PhNote, PhArrowUpRight, PhSquaresFour, PhPlus, PhX, PhMagnifyingGlass, PhDotsSixVertical, PhClock, PhPencilSimple, PhTrash, PhPalette, PhArrowElbowDownLeft, PhTag, PhImage, PhPushPin, PhCopy, PhCaretUp, PhCaretDown, PhArchive, PhArrowUUpLeft, PhArrowsOutSimple, PhArrowsInSimple } from '@phosphor-icons/vue'
 const columns = [{ type: 'todo', name: 'To-dos', icon: PhCheck }, { type: 'note', name: 'Notes', icon: PhNote }, { type: 'link', name: 'Links', icon: PhArrowUpRight }]
-const items = ref([]), search = ref(''), hideDone = ref(stored('work-hide-completed')==='true'), loading = ref(true), busy = ref(false), error = ref(''), status = ref(''), forms = ref({}), deleting = ref(null), dragged = ref(null), over = ref(null)
+const items = ref([]), search = ref(''), hideDone = ref(stored('work-hide-completed')==='true'), loading = ref(true), busy = ref(false), error = ref(''), status = ref(''), forms = ref({}), dragged = ref(null), over = ref(null)
 const defaultColumnWidths={info:250,todo:420,note:420,link:300,time:220}
 const columnWidths=ref((()=>{let saved={};try{saved=JSON.parse(stored('work-column-widths')||'{}')}catch{}return Object.fromEntries(Object.entries(defaultColumnWidths).map(([key,value])=>[key,Number.isFinite(saved?.[key])?Math.min(10000,Math.max(220,saved[key])):value]))})())
 watch(columnWidths,value=>{if(!fittingColumns)remember('work-column-widths',JSON.stringify(value))},{deep:true,flush:'sync'})
@@ -24,7 +26,8 @@ const columnLayout=ref(null),columnsFit=ref(false)
 let columnLayoutObserver, fittingColumns=false
 function fitColumns(){
   if(!columnLayout.value||!window.matchMedia('(min-width:1100px)').matches)return
-  const budget=Math.floor(columnLayout.value.clientWidth)-72
+  const gap=parseFloat(getComputedStyle(columnLayout.value).columnGap)||18
+  const budget=Math.floor(columnLayout.value.clientWidth)-Math.round(gap*4)
   columnsFit.value=budget>=1100
   fittingColumns=true
   try{columnWidths.value=fitColumnWidths(columnWidths.value,budget)}finally{fittingColumns=false}
@@ -33,14 +36,18 @@ function resizeColumn(key,width){columnWidths.value=resizeColumnPair(columnWidth
 function columnMaximum(key){const keys=['info','todo','note','link','time'];return columnWidths.value[key]+columnWidths.value[keys[keys.indexOf(key)+1]]-220}
 onMounted(()=>{columnLayoutObserver=new ResizeObserver(fitColumns);if(columnLayout.value)columnLayoutObserver.observe(columnLayout.value);fitColumns()})
 onUnmounted(()=>columnLayoutObserver?.disconnect())
-const fullScreenNote=ref(false)
+const fullScreenNote=ref(false),trashRef=ref(null)
 const undoCards=ref((()=>{try{return JSON.parse(stored('work-undo-cards')||'[]').filter(x=>x.expires>Date.now())}catch{return []}})())
 watch(undoCards,value=>remember('work-undo-cards',JSON.stringify(value)),{deep:true})
+const undoToastVisible=ref(false)
+let undoToastTimer
+function showUndoToast(){clearTimeout(undoToastTimer);undoToastVisible.value=true;undoToastTimer=setTimeout(()=>{undoToastVisible.value=false},2000)}
+onUnmounted(()=>clearTimeout(undoToastTimer))
 watch(fullScreenNote,async value=>{await nextTick();const dialog=document.querySelector('#fullscreen-note');if(value){dialog?.showModal();document.querySelector('#title-note')?.focus()}else dialog?.close()})
 async function undoDelete(){
   const entry=undoCards.value.at(-1);if(!entry||busy.value)return
   busy.value=true;error.value=''
-  try{const r=await fetch(`/api/index.php?board=${entry.board}&id=${entry.id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore',token:entry.token})});const data=await r.json();if(!r.ok)throw Error(data.error);if(activeBoard.value===entry.board)items.value.push(data.item);else{const board=boards.value.find(b=>Number(b.id)===entry.board);if(board&&data.item.type==='todo'&&!Number(data.item.completed))board.todo_count=Number(board.todo_count||0)+1}undoCards.value.pop();status.value='Card restored'}catch(e){error.value=e.message}finally{busy.value=false}
+  try{const r=await fetch(`/api/index.php?board=${entry.board}&id=${entry.id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'restore',token:entry.token})});const data=await r.json();if(!r.ok)throw Error(data.error);if(activeBoard.value===entry.board)items.value.push(data.item);else{const board=boards.value.find(b=>Number(b.id)===entry.board);if(board&&data.item.type==='todo'&&!Number(data.item.completed))board.todo_count=Number(board.todo_count||0)+1}undoCards.value.pop();undoToastVisible.value=false;status.value='Card restored'}catch(e){error.value=e.message}finally{busy.value=false}
 }
 async function toggleStep(item,index){
   if(busy.value)return;busy.value=true;error.value=''
@@ -87,7 +94,7 @@ function updateImages(item, attachments) {
   const card=items.value.find(x=>Number(x.id)===Number(item.id));if(card)card.attachments=attachments
   const draft=forms.value[item.type];if(draft&&Number(draft.id)===Number(item.id))draft.attachments=attachments
 }
-const tagInput = ref({ note: '', link: '' }), tagFilter = ref({ note: '', link: '' }), recentTags = ref([])
+const tagInput = ref({ todo: '', note: '', link: '' }), tagFilter = ref({ todo: '', note: '', link: '' }), recentTags = ref([])
 const allTags = type => [...new Map(items.value.filter(x => x.type === type).flatMap(x => x.tags || []).map(t => [t.toLowerCase(), t])).values()].sort((a, b) => a.localeCompare(b))
 const suggestedTags = type => recentTags.value.filter(tag => !forms.value[type]?.tags?.some(t => t.toLowerCase() === tag.toLowerCase()) && tag.toLowerCase().includes(tagInput.value[type].trim().toLowerCase()))
 function addTag(type, value = tagInput.value[type]) {
@@ -110,9 +117,8 @@ function stored(key) { try { return settingsStorage.getItem(key) } catch { retur
 function remember(key, value) { try { settingsStorage.setItem(key, value) } catch { /* Storage can be disabled. */ } }
 const showStocks=ref(stored('work-show-stocks')!=='false')
 watch(showStocks,value=>remember('work-show-stocks',String(value)))
-const theme = ref(stored('work-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
-watch(theme, value => { document.documentElement.dataset.theme = value; remember('work-theme', value) }, { immediate: true })
-function toggleTheme() { theme.value = theme.value === 'dark' ? 'light' : 'dark' }
+const theme = ref(resolveTheme(stored('work-theme'),window.matchMedia('(prefers-color-scheme: dark)').matches))
+watch(theme, value => { applyTheme(value); remember('work-theme', value); nextTick(fitColumns) }, { immediate: true })
 function boardLabel(board) {
   const count=Number(board.id)===activeBoard.value&&!loading.value?items.value.filter(x=>x.type==='todo'&&!Number(x.completed)).length:Number(board.todo_count||0)
   return count?`${board.name} (${count})`:board.name
@@ -124,14 +130,24 @@ async function copyNote(item) {
 }
 function selectBoard(event) {
   const value=event.target.value
-  if(value==='new'){event.target.value=String(activeBoard.value);void showBoardForm()}
+  if(value==='trash'){event.target.value=String(activeBoard.value);void trashRef.value?.open()}
+  else if(value==='new'){event.target.value=String(activeBoard.value);void showBoardForm()}
   else void switchBoard(value)
+}
+function restoredFromTrash(item) {
+  undoCards.value=undoCards.value.filter(entry=>Number(entry.id)!==Number(item.id))
+  if(Number(item.board_id)===Number(activeBoard.value)) {
+    if(!items.value.some(entry=>Number(entry.id)===Number(item.id)))items.value.push(item)
+  }else if(item.type==='todo'&&!Number(item.completed)){
+    const board=boards.value.find(board=>Number(board.id)===Number(item.board_id));if(board)board.todo_count=Number(board.todo_count||0)+1
+  }
+  status.value='Item restored'
 }
 async function showBoardForm() { boardForm.value = true; await nextTick(); document.querySelector('#board-name')?.focus() }
 async function switchBoard(id) {
   if (busy.value || loading.value || Number(id) === activeBoard.value) return
   drafts.set(activeBoard.value, forms.value)
-  tagInput.value = { note: '', link: '' }; tagFilter.value = { note: '', link: '' }
+  tagInput.value = { todo: '', note: '', link: '' }; tagFilter.value = { todo: '', note: '', link: '' }
   activeBoard.value = Number(id); forms.value = drafts.get(activeBoard.value) || {}
   remember('work-board', String(id)); items.value = []; search.value = ''; status.value = ''; dragged.value = null; over.value = null
   await load()
@@ -218,7 +234,7 @@ async function open(type, item = null, fullscreen = false) {
   forms.value[type] = item ? { ...item, checklist:(item.checklist||[]).map(x=>({...x})), tags: [...(item.tags || [])] } : { checklist:[], files: [], attachments: [], tags: [], type, title: '', content: '', url: '', due_date: '', completed: 0 }
   if(type==='todo'&&forms.value.todo.checklist.length<100&&forms.value.todo.checklist.at(-1)?.text.trim())forms.value.todo.checklist.push({text:'',done:false})
   if(type==='todo'&&!forms.value.todo.checklist.length)forms.value.todo.checklist.push({text:'',done:false})
-  if (type !== 'todo') tagInput.value[type] = ''
+  tagInput.value[type] = ''
   await nextTick(); document.querySelector(`#title-${type}`)?.focus()
 }
 function cancel(type) { if (!busy.value) {delete forms.value[type];if(type==='note')fullScreenNote.value=false} }
@@ -227,7 +243,7 @@ async function save(type) {
   const draft = forms.value[type]
   const columnScroll=document.querySelector(`.${type} .column-body`)
   const savedScroll=columnScroll?.scrollTop||0
-  if (type !== 'todo' && tagInput.value[type].trim()) { addTag(type); if (tagInput.value[type].trim()) return }
+  if (tagInput.value[type].trim()) { addTag(type); if (tagInput.value[type].trim()) return }
   busy.value = true; error.value = ''; status.value = ''
   try {
     const { item, recent_tags, order } = await request(draft.id ? 'PATCH' : 'POST', draft, draft.id)
@@ -261,10 +277,10 @@ async function toggle(item) {
   try { const { item: updated } = await request('PATCH', { completed: Number(item.completed) ? 0 : 1 }, item.id); Object.assign(item, updated); status.value = 'Saved just now' }
   catch (e) { error.value = e.message } finally { busy.value = false }
 }
-async function remove() {
+async function remove(deleted) {
   if (busy.value) return
   busy.value = true; error.value = ''
-  try { const deleted=deleting.value;const result=await request('DELETE', {}, deleted.id);undoCards.value.push({id:deleted.id,board:activeBoard.value,title:deleted.title,token:result.token,expires:Date.now()+86400000}); items.value = items.value.filter(x => x.id !== deleting.value.id); deleting.value = null; status.value = 'Card deleted' }
+  try { const result=await request('DELETE', {}, deleted.id);undoCards.value.push({id:deleted.id,board:activeBoard.value,title:deleted.title,token:result.token,expires:Date.now()+30*86400000}); items.value = items.value.filter(x => x.id !== deleted.id); showUndoToast(); status.value = 'Card moved to Trash' }
   catch (e) { error.value = e.message } finally { busy.value = false }
 }
 function startDrag(event, item) {
@@ -322,9 +338,7 @@ async function move(item, offset) {
 function hostname(url) { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url } }
 function dueLabel(value) { return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(new Date(value + 'T12:00:00')) }
 function overdue(item) { return item.due_date && !Number(item.completed) && item.due_date < new Date().getFullYear() + '-' + String(new Date().getMonth()+1).padStart(2,'0') + '-' + String(new Date().getDate()).padStart(2,'0') }
-watch(deleting, async value => {
-  if (value) { await nextTick(); document.querySelector('#delete-dialog')?.showModal() }
-})
+
 function capturePastedUrl(event) {
   if(event.defaultPrevented || busy.value || loading.value || boardForm.value || Object.keys(forms.value).length || document.querySelector('dialog[open],.time-form'))return
   const target=event.target
@@ -358,16 +372,16 @@ onMounted(initialize)
   <div class="workspace">
     <dialog id="fullscreen-note" class="fullscreen-note" aria-label="Full-screen note editor" @cancel.prevent="!busy && (fullScreenNote=false)"></dialog>
     <main :inert="fullScreenNote || undefined">
-      <header class="topbar"><div class="header-board-controls"><a class="header-brand" href="/" aria-label="Work home"><span class="brand-mark">w.</span></a><PhSquaresFour :size="19" /><select class="header-board-select" aria-label="Select board" :value="activeBoard" :disabled="busy || loading" @change="selectBoard($event)"><option v-for="board in boards" :key="board.id" :value="board.id">{{boardLabel(board)}}</option><option value="new">＋ New board…</option></select><form v-if="boardForm" class="board-create header-board-create" @submit.prevent="createBoard" @keydown.esc.prevent="boardForm=false"><label for="board-name">New board</label><input id="board-name" v-model="boardName" placeholder="Board name…" required maxlength="100" :disabled="busy"><div class="form-actions"><button type="button" class="text-button" :disabled="busy" @click="boardForm=false">Cancel</button><button class="primary" :disabled="busy || loading || !boardName.trim()">Create</button></div></form></div><div class="filters"><ToolsModal /><label class="search"><PhMagnifyingGlass :size="19" /><input id="board-search" v-model="search" type="search" aria-keyshortcuts="/ Meta+K Control+K" title="Search (/ or Cmd/Ctrl+K)" placeholder="Find something…" aria-label="Search all cards"></label></div></header>
+      <header class="topbar"><div class="header-board-controls"><a class="header-brand" href="/" aria-label="Work home"><span class="brand-mark">w.</span></a><PhSquaresFour :size="19" /><select class="header-board-select" aria-label="Select board" :value="activeBoard" :disabled="busy || loading" @change="selectBoard($event)"><option v-for="board in boards" :key="board.id" :value="board.id">{{boardLabel(board)}}</option><option value="trash">Trash…</option><option value="new">＋ New board…</option></select><form v-if="boardForm" class="board-create header-board-create" @submit.prevent="createBoard" @keydown.esc.prevent="boardForm=false"><label for="board-name">New board</label><input id="board-name" v-model="boardName" placeholder="Board name…" required maxlength="100" :disabled="busy"><div class="form-actions"><button type="button" class="text-button" :disabled="busy" @click="boardForm=false">Cancel</button><button class="primary" :disabled="busy || loading || !boardName.trim()">Create</button></div></form></div><div class="filters"><ToolsModal /><label class="search"><PhMagnifyingGlass :size="19" /><input id="board-search" v-model="search" type="search" aria-keyshortcuts="/ Meta+K Control+K" title="Search (/ or Cmd/Ctrl+K)" placeholder="Find something…" aria-label="Search all cards"></label></div></header>
 
       <div v-if="error" class="error" role="alert">{{ error }} <button :disabled="busy" @click="initialize">Refresh board</button><button aria-label="Dismiss error" @click="error = ''"><PhX :size="18" /></button></div>
-      <div ref="columnLayout" class="board-with-time resizable-columns" :class="{'columns-fit':columnsFit}" :style="columnWidthStyles"><div class="resizable-main"><div class="resizable-shell info-shell"><ColumnResizeHandle label="information" :width="columnWidths.info" :default-width="defaultColumnWidths.info" :max="columnMaximum('info')" @resize="resizeColumn('info',$event)" /><aside class="info-column" aria-label="Clock, weather and stocks"><div class="info-clock-module info-module"><div class="toolbar-clock"><span class="date">{{dateLabel}}</span><time :datetime="clock.toISOString()">{{timeLabel}}</time></div><button class="theme-toggle" :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'" :title="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'" @click="toggleTheme"><PhSun v-if="theme === 'dark'" :size="20" /><PhMoon v-else :size="20" /></button></div><div class="info-module"><AmbientPlayer /></div><div class="info-module"><Scratchpad /></div><div class="info-module"><WeatherSidebar /></div><div class="info-module"><StockQuotes :visible="showStocks" @toggle="showStocks=!showStocks" /></div></aside></div><div class="board" :aria-busy="loading || busy">
+      <div ref="columnLayout" class="board-with-time resizable-columns" :class="{'columns-fit':columnsFit}" :style="columnWidthStyles"><div class="resizable-main"><div class="resizable-shell info-shell"><ColumnResizeHandle label="information" :width="columnWidths.info" :default-width="defaultColumnWidths.info" :max="columnMaximum('info')" @resize="resizeColumn('info',$event)" /><aside class="info-column" aria-label="Clock, weather and stocks"><div class="info-clock-module info-module"><div class="toolbar-clock"><span class="date">{{dateLabel}}</span><time :datetime="clock.toISOString()">{{timeLabel}}</time></div><label class="theme-picker" :title="`Theme: ${themes.find(option=>option.id===theme)?.label}`"><PhPalette :size="18" /><PhCaretDown :size="11" /><span class="sr-only">Theme</span><select v-model="theme" aria-label="Theme"><option v-for="option in themes" :key="option.id" :value="option.id">{{option.label}}</option></select></label></div><div class="info-module"><AmbientPlayer /></div><div class="info-module"><Scratchpad /></div><div class="info-module"><WeatherSidebar /></div><div class="info-module"><StockQuotes :visible="showStocks" @toggle="showStocks=!showStocks" /></div></aside></div><div class="board" :aria-busy="loading || busy">
         <section v-for="column in columns" :key="column.type" class="column" :class="[column.type,{'column-move-target':dropColumn===column.type}]" :aria-label="column.name" @dragover="columnDragOver($event,column.type)" @drop="columnDrop($event,column.type)" @dragleave="!$event.currentTarget.contains($event.relatedTarget) && (dropColumn=null)">
           <ColumnResizeHandle :label="column.name" :width="columnWidths[column.type]" :default-width="defaultColumnWidths[column.type]" :max="columnMaximum(column.type)" @resize="resizeColumn(column.type,$event)" />
           <header class="column-heading"><div class="column-name"><span class="column-icon"><component :is="column.icon" :size="19" /></span><h2>{{ column.name }}</h2><span class="count">{{ column.type==='todo' ? ordered('todo').filter(item=>!Number(item.completed)).length : column.type==='note' ? ordered('note').filter(item=>!Number(item.archived)).length : ordered(column.type).length }}</span></div><div class="column-header-actions"><button :id="`add-${column.type}`" class="add-icon" :disabled="loading || busy" :aria-label="`Add ${column.type}`" :title="`Add ${column.type} (Alt+${{todo:'T',note:'N',link:'L'}[column.type]})`" :aria-keyshortcuts="`Alt+${{todo:'T',note:'N',link:'L'}[column.type]}`" :aria-expanded="!!forms[column.type]" @click="open(column.type)"><PhPlus :size="21" /></button></div></header>
           <div class="column-body" tabindex="0" :aria-label="`${column.name} cards`">
 
-          <label v-if="column.type !== 'todo' && (allTags(column.type).length || tagFilter[column.type])" class="tag-filter"><PhTag :size="16" /><span class="sr-only">Filter {{ column.name.toLowerCase() }} by tag</span><select v-model="tagFilter[column.type]" :aria-label="`Filter ${column.name.toLowerCase()} by tag`"><option value="">All tags</option><option v-for="tag in allTags(column.type)" :key="tag" :value="tag">{{ tag }}</option></select><button v-if="tagFilter[column.type]" aria-label="Clear tag filter" @click="tagFilter[column.type] = ''"><PhX :size="15" /></button></label>
+          <label v-if="allTags(column.type).length || tagFilter[column.type]" class="tag-filter"><PhTag :size="16" /><span class="sr-only">Filter {{ column.name.toLowerCase() }} by tag</span><select v-model="tagFilter[column.type]" :aria-label="`Filter ${column.name.toLowerCase()} by tag`"><option value="">All tags</option><option v-for="tag in allTags(column.type)" :key="tag" :value="tag">{{ tag }}</option></select><button v-if="tagFilter[column.type]" aria-label="Clear tag filter" @click="tagFilter[column.type] = ''"><PhX :size="15" /></button></label>
           <Teleport defer to="#fullscreen-note" :disabled="column.type!=='note'||!fullScreenNote">
           <form v-if="forms[column.type]" class="card composer" @submit.prevent="save(column.type)" @keydown.esc.prevent="cancel(column.type)" @keydown.ctrl.enter.prevent="save(column.type)" @keydown.meta.enter.prevent="save(column.type)">
             <div class="form-heading">{{ forms[column.type].id ? 'Edit' : 'New' }} {{ column.type === 'todo' ? 'to-do' : column.type }}<button type="button" class="close" :disabled="busy" aria-label="Close form" @click="cancel(column.type)"><PhX :size="18" /></button></div>
@@ -375,7 +389,7 @@ onMounted(initialize)
             <label :for="`title-${column.type}`" class="sr-only">Title</label><input :id="`title-${column.type}`" v-model="forms[column.type].title" class="title-input" placeholder="Give it a title…" required maxlength="255" :disabled="busy">
             <label v-if="column.type === 'link'" class="field-label">URL<input v-model="forms[column.type].url" type="url" placeholder="https://…" required maxlength="2048" :disabled="busy"></label>
             <label v-if="column.type !== 'link'" class="sr-only" :for="`body-${column.type}`">{{ column.type === 'note' ? 'Note' : 'Details' }}</label><textarea v-if="column.type !== 'link'" :id="`body-${column.type}`" v-model="forms[column.type].content" :rows="column.type === 'note' ? 6 : 3" :placeholder="column.type === 'note' ? 'Write your note…' : 'Add a few details (optional)…'" :disabled="busy" maxlength="15000"></textarea>
-            <div v-if="column.type !== 'todo'" class="tag-editor">
+            <div class="tag-editor">
               <label class="field-label" :for="`${column.type}-tags`">Tags</label>
               <div v-if="forms[column.type].tags.length" class="tag-chips"><span v-for="tag in forms[column.type].tags" :key="tag" class="tag-chip"><PhTag :size="12" />{{ tag }}<button type="button" :disabled="busy" :aria-label="`Remove tag ${tag}`" @click="forms[column.type].tags = forms[column.type].tags.filter(t => t !== tag)"><PhX :size="12" /></button></span></div>
               <div class="tag-input-row"><input :id="`${column.type}-tags`" v-model="tagInput[column.type]" placeholder="Type a tag…" maxlength="40" :list="`${column.type}-tag-options`" autocomplete="off" :disabled="busy" @keydown="tagKey($event, column.type)"><button type="button" class="tag-add" :disabled="busy || !tagInput[column.type].trim()" aria-label="Add tag" @click="addTag(column.type)"><PhPlus :size="18" /></button></div>
@@ -391,14 +405,14 @@ onMounted(initialize)
           </Teleport>
           <div v-if="loading" class="empty-state">Gathering your things…</div>
           <template v-for="group in cardGroups(column.type)" :key="group.id">
-            <button v-if="group.id==='inactive'" class="card-accordion-toggle" :aria-expanded="group.open" :aria-controls="`${column.type}-inactive-cards`" @click="toggleInactive(column.type)"><PhCaretUp v-if="group.open" :size="16" weight="fill" /><PhCaretDown v-else :size="16" weight="fill" /><span>{{group.label}}</span><span class="count">{{group.cards.length}}</span></button>
+            <button v-if="group.id==='inactive'" class="card-accordion-toggle" :aria-expanded="group.open" :aria-controls="`${column.type}-inactive-cards`" @click="toggleInactive(column.type)"><PhCaretUp v-if="group.open" :size="16" weight="fill" /><PhCaretDown v-else :size="16" weight="fill" /><span>{{group.open?'Hide':'Show'}} {{group.label.toLowerCase()}}</span></button>
             <div v-show="group.open" :id="group.id==='inactive'?`${column.type}-inactive-cards`:undefined" class="card-group" :class="{'inactive-cards':group.id==='inactive'}">
           <div v-for="item in group.cards" :key="item.id" class="card" @dblclick="editOnDoubleClick($event,item)" :class="{ done: Number(item.completed), pinned: Number(item.pinned), dragging: dragged?.id === item.id, 'drop-target': over === item.id, 'image-drop-target': imageOver === item.id }" @dragover="dragOver($event, item)" @drop.stop="drop($event, item)" @dragleave="over === item.id && (over = null); imageOver === item.id && (imageOver = null)">
-            <div class="card-top"><CardActionMenu :title="item.title" :disabled="busy"><button :disabled="busy" :aria-label="`Edit ${item.title}`" title="Edit" @click="open(column.type, item)"><PhPencilSimple :size="15" /><span>Edit</span></button><button v-if="column.type==='note'" :disabled="busy" :aria-label="`Edit full screen ${item.title}`" title="Edit full screen" @click="open('note',item,true)"><PhArrowsOutSimple :size="15" /><span>Edit full screen</span></button><button class="pin-menu-action" :class="{'is-pinned':Number(item.pinned)}" :aria-pressed="!!Number(item.pinned)" :aria-label="`${Number(item.pinned)?'Unpin':'Pin'} ${item.title}`" :title="Number(item.pinned)?'Unpin card':'Pin card'" :disabled="busy" @click="togglePin(item)"><PhPushPin :size="15" :weight="Number(item.pinned)?'fill':'regular'" /><span>{{Number(item.pinned)?'Unpin':'Pin'}}</span></button><button v-if="column.type==='note'&&item.content" :aria-expanded="expandedNotes.has(Number(item.id))" :aria-controls="`note-description-${item.id}`" :aria-label="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" :title="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" @click="toggleNoteDescription(item)"><PhArrowsInSimple v-if="expandedNotes.has(Number(item.id))" :size="15" /><PhArrowsOutSimple v-else :size="15" /><span>{{expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'}}</span></button><button v-if="column.type==='link'" :aria-label="`Copy URL of ${item.title}`" title="Copy URL" @click="copyUrl(item)"><PhCopy :size="15" /><span>Copy URL</span></button><button v-if="column.type==='note'" :aria-label="`Copy description of ${item.title}`" title="Copy description" @click="copyNote(item)"><PhCopy :size="15" /><span>Copy description</span></button><template v-if="column.type !== 'link'"><button :disabled="busy" :aria-label="`Add images to ${item.title}`" title="Add images" @click="imageRefs.get(item.id)?.openPicker()"><PhImage :size="15" /><span>Add images</span></button></template><button v-if="column.type==='note'" :disabled="busy" :aria-label="`${Number(item.archived)?'Unarchive':'Archive'} ${item.title}`" @click="toggleArchive(item)"><PhArrowUUpLeft v-if="Number(item.archived)" :size="15" /><PhArchive v-else :size="15" /><span>{{Number(item.archived)?'Unarchive note':'Archive note'}}</span></button><button :disabled="busy" :aria-label="`Delete ${item.title}`" title="Delete" @click="deleting = item"><PhTrash :size="15" /><span>Delete</span></button></CardActionMenu><button class="drag-handle" :draggable="!busy && (column.type!=='link' || !isFiltered(column.type))" :disabled="busy || (column.type==='link' && isFiltered(column.type))" :aria-label="column.type==='link'?'Drag to reorder; use arrow keys to move':'Drag to reorder or move between To-dos and Notes'" :title="column.type==='link'?'Drag within Links, or use ↑ and ↓':'Drag into To-dos / Notes, or use ← / → to move between them'" @dragstart="startDrag($event, item)" @dragend="dragged = null; over = null; dropColumn=null" @keydown.up.prevent="move(item, -1)" @keydown.down.prevent="move(item, 1)" @keydown.right.prevent="item.type==='todo' && moveCard(item,'note')" @keydown.left.prevent="item.type==='note' && moveCard(item,'todo')"><PhDotsSixVertical :size="20" /></button></div>
+            <div class="card-top"><CardActionMenu :title="item.title" :disabled="busy"><button :disabled="busy" :aria-label="`Edit ${item.title}`" title="Edit" @click="open(column.type, item)"><PhPencilSimple :size="15" /><span>Edit</span></button><button v-if="column.type==='note'" :disabled="busy" :aria-label="`Edit full screen ${item.title}`" title="Edit full screen" @click="open('note',item,true)"><PhArrowsOutSimple :size="15" /><span>Edit full screen</span></button><button class="pin-menu-action" :class="{'is-pinned':Number(item.pinned)}" :aria-pressed="!!Number(item.pinned)" :aria-label="`${Number(item.pinned)?'Unpin':'Pin'} ${item.title}`" :title="Number(item.pinned)?'Unpin card':'Pin card'" :disabled="busy" @click="togglePin(item)"><PhPushPin :size="15" :weight="Number(item.pinned)?'fill':'regular'" /><span>{{Number(item.pinned)?'Unpin':'Pin'}}</span></button><button v-if="column.type==='note'&&item.content" :aria-expanded="expandedNotes.has(Number(item.id))" :aria-controls="`note-description-${item.id}`" :aria-label="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" :title="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" @click="toggleNoteDescription(item)"><PhArrowsInSimple v-if="expandedNotes.has(Number(item.id))" :size="15" /><PhArrowsOutSimple v-else :size="15" /><span>{{expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'}}</span></button><button v-if="column.type==='link'" :aria-label="`Copy URL of ${item.title}`" title="Copy URL" @click="copyUrl(item)"><PhCopy :size="15" /><span>Copy URL</span></button><button v-if="column.type==='note'" :aria-label="`Copy description of ${item.title}`" title="Copy description" @click="copyNote(item)"><PhCopy :size="15" /><span>Copy description</span></button><template v-if="column.type !== 'link'"><button :disabled="busy" :aria-label="`Add images to ${item.title}`" title="Add images" @click="imageRefs.get(item.id)?.openPicker()"><PhImage :size="15" /><span>Add images</span></button></template><button v-if="column.type==='note'" :disabled="busy" :aria-label="`${Number(item.archived)?'Unarchive':'Archive'} ${item.title}`" @click="toggleArchive(item)"><PhArrowUUpLeft v-if="Number(item.archived)" :size="15" /><PhArchive v-else :size="15" /><span>{{Number(item.archived)?'Unarchive note':'Archive note'}}</span></button><button :disabled="busy" :aria-label="`Delete ${item.title}`" title="Delete" @click="remove(item)"><PhTrash :size="15" /><span>Delete</span></button></CardActionMenu><button class="drag-handle" :draggable="!busy && (column.type!=='link' || !isFiltered(column.type))" :disabled="busy || (column.type==='link' && isFiltered(column.type))" :aria-label="column.type==='link'?'Drag to reorder; use arrow keys to move':'Drag to reorder or move between To-dos and Notes'" :title="column.type==='link'?'Drag within Links, or use ↑ and ↓':'Drag into To-dos / Notes, or use ← / → to move between them'" @dragstart="startDrag($event, item)" @dragend="dragged = null; over = null; dropColumn=null" @keydown.up.prevent="move(item, -1)" @keydown.down.prevent="move(item, 1)" @keydown.right.prevent="item.type==='todo' && moveCard(item,'note')" @keydown.left.prevent="item.type==='note' && moveCard(item,'todo')"><PhDotsSixVertical :size="20" /></button></div>
             <div class="card-title"><button v-if="column.type === 'todo'" class="check" :class="{ checked: Number(item.completed) }" :aria-label="Number(item.completed) ? 'Mark incomplete' : 'Mark complete'" :aria-pressed="!!Number(item.completed)" :disabled="busy" @click="toggle(item)"><PhCheck v-if="Number(item.completed)" :size="13" weight="bold" /></button><h3><a v-if="column.type === 'link'" :href="item.url" target="_blank" rel="noopener noreferrer" @click="floatLink(item)" @auxclick.middle="floatLink(item)">{{ item.title }} <PhArrowUpRight :size="18" /></a><template v-else>{{ item.title }}</template></h3></div>
             <p v-if="item.content && column.type !== 'link'" class="card-content" :class="{'description-expanded':column.type==='note'&&expandedNotes.has(Number(item.id))}" :id="column.type==='note'?`note-description-${item.id}`:undefined"><template v-for="(part,index) in linkify(item.content)" :key="index"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
             <div v-if="column.type==='todo'&&item.checklist?.length" class="card-checklist"><small>{{item.checklist.filter(x=>x.done).length}} / {{item.checklist.length}} done</small><label v-for="(step,index) in item.checklist" :key="index" :class="{'step-done':step.done}"><input type="checkbox" :checked="step.done" :disabled="busy" @change="toggleStep(item,index)"><span>{{step.text}}</span></label></div>
-            <div v-if="column.type === 'note' && item.tags?.length" class="tag-chips card-tags"><button v-for="tag in item.tags" :key="tag" class="tag-chip" :class="{ selected: tagFilter[column.type] === tag }" @click="tagFilter[column.type] = tagFilter[column.type] === tag ? '' : tag"><PhTag :size="12" />{{ tag }}</button></div>
+            <div v-if="column.type !== 'link' && item.tags?.length" class="tag-chips card-tags"><button v-for="tag in item.tags" :key="tag" class="tag-chip" :class="{ selected: tagFilter[column.type] === tag }" @click="tagFilter[column.type] = tagFilter[column.type] === tag ? '' : tag"><PhTag :size="12" />{{ tag }}</button></div>
             <ImageAttachments v-if="column.type !== 'link'" :ref="el => el ? imageRefs.set(item.id,el) : imageRefs.delete(item.id)" :item="item" :board="activeBoard" :disabled="busy" :show-picker-button="false" @order="applyOrder(column.type,$event)" @change="updateImages(item,$event)" @busy="busy=$event" @error="error=$event" />
             <footer v-if="item.due_date" class="card-footer"><span class="due" :class="{ overdue: overdue(item) }"><PhClock :size="13" /> {{ dueLabel(item.due_date) }}</span></footer>
           </div>
@@ -412,7 +426,7 @@ onMounted(initialize)
       </div><div class="resizable-shell time-shell"><TimeColumn /></div></div>
       <span class="sr-only" role="status">{{ busy ? 'Saving…' : status }}</span>
     </main>
-    <div v-if="undoCards.length&&!fullScreenNote" class="undo-toast" role="status"><span>Deleted “{{undoCards.at(-1).title}}”</span><button :disabled="busy" @click="undoDelete">Undo delete</button><button title="Dismiss undo" aria-label="Dismiss undo" @click="undoCards=[]"><PhX :size="16" /></button></div>
-    <dialog v-if="deleting" id="delete-dialog" aria-labelledby="delete-title" class="delete-dialog" @cancel.prevent="!busy && (deleting = null)"><h2 id="delete-title">Delete this card?</h2><p>“{{ deleting.title }}” will be removed. You can undo deletion for 24 hours.</p><div class="form-actions"><button class="text-button" :disabled="busy" autofocus @click="deleting = null">Keep it</button><button class="danger" :disabled="busy" @click="remove">{{ busy ? 'Deleting…' : 'Delete card' }}</button></div></dialog>
+    <TrashModal ref="trashRef" :board-id="activeBoard" :boards="boards" @restored="restoredFromTrash" />
+    <div v-if="undoToastVisible&&undoCards.length&&!fullScreenNote" class="undo-toast" role="status"><span>Deleted “{{undoCards.at(-1).title}}”</span><button :disabled="busy" @click="undoDelete">Undo delete</button><button title="Dismiss undo" aria-label="Dismiss undo" @click="undoToastVisible=false"><PhX :size="16" /></button></div>
   </div>
 </template>

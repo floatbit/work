@@ -42,3 +42,22 @@ export function matchingDimension(ratioWidth,ratioHeight,value,source='width'){
 }
 export function normalizeToolOrder(saved,ids){return [...new Set([...(Array.isArray(saved)?saved.filter(id=>ids.includes(id)):[]),...ids])]}
 export function reorderTools(order,source,target){const result=[...order],from=result.indexOf(source),to=result.indexOf(target);if(from<0||to<0||from===to)return result;result.splice(from,1);result.splice(to,0,source);return result}
+
+export function normalizeToolSlots(saved,ids,legacy=[]) {
+  if(!Array.isArray(saved)) {
+    const order=normalizeToolOrder(legacy,ids)
+    return [...order,...Array((5-order.length%5)%5).fill(null)]
+  }
+  const seen=new Set()
+  const slots=saved.slice(0,500).map(id=>{if(!ids.includes(id)||seen.has(id))return null;seen.add(id);return id})
+  for(const id of ids)if(!seen.has(id))slots.push(id)
+  return slots
+}
+export function moveToolToSlot(slots,id,target) {
+  const from=slots.indexOf(id)
+  if(from<0||!Number.isInteger(target)||target<0||target>=500||from===target)return [...slots]
+  const result=[...slots]
+  while(result.length<=target)result.push(null)
+  ;[result[from],result[target]]=[result[target],result[from]]
+  return result
+}
