@@ -79,9 +79,9 @@ function refreshStrings(){try{strings.value=randomStrings(5,stringLength.value);
 async function copyLorem(option){loremPreset.value=option.id;useTool('lorem');await copy(loremIpsum(option.id),option.label)}
 async function copy(value,label){try{await navigator.clipboard.writeText(value);notice.value=label+' copied'}catch{notice.value='Could not copy. Check clipboard permissions for this site.'}}
 
+defineExpose({open})
 </script>
 <template>
-<button class="tools-trigger" title="Tools (Cmd/Ctrl+Shift+K)" aria-label="Open tools" aria-keyshortcuts="Meta+Shift+K Control+Shift+K" @click="open"><PhWrench :size="21" /></button>
 <Teleport to="body"><dialog ref="dialog" class="tools-dialog" aria-labelledby="tools-title" @cancel.prevent="close"><header class="tools-heading"><h2 id="tools-title"><PhWrench :size="21" />Tools</h2><p class="tools-header-status" role="status" aria-live="polite">{{notice}}</p><button title="Close tools (Esc)" aria-label="Close tools" @click="close"><PhX :size="22" /></button></header>
 <div ref="grid" class="tools-grid" :class="{'tools-arranging':draggedTool}">
 <section v-for="tool in orderedTools" :key="tool.id" class="tool-card" :style="slotStyle(toolSlots.indexOf(tool.id))" :class="{'last-used':lastTool===tool.id,'tool-drop-target':dropTool===toolSlots.indexOf(tool.id)&&draggedTool!==tool.id,'tool-dragging':draggedTool===tool.id}" :id="`tool-panel-${tool.id}`" :data-tool="tool.id" :aria-labelledby="`tool-heading-${tool.id}`" @focusin="useTool(tool.id)" @pointerdown="useTool(tool.id)" @dragover="tool.id==='eyedropper'&&!draggedTool?eyedropperRef?.dragOver($event):toolDragOver($event,toolSlots.indexOf(tool.id))" @drop="tool.id==='eyedropper'&&!draggedTool?eyedropperRef?.onDrop($event):finishToolDrop($event,toolSlots.indexOf(tool.id))" @dragleave="dropTool===toolSlots.indexOf(tool.id) && !$event.currentTarget.contains($event.relatedTarget) && (dropTool=null)">

@@ -378,3 +378,29 @@ input:not([type]),input:is([type=text],[type=search],[type=url],[type=email],[ty
 .weather-location strong,.weather-panel.weather-collapsed .weather-location>strong{font-size:15px}
 .weather-location>.weather-compact-summary{gap:7px}
 .weather-location>.weather-compact-summary>svg{width:27px;height:19px;flex:0 0 27px}
+/* Compact board and utility groups replace the full-width application header. */
+.workspace>main{padding-top:16px}
+.resizable-columns{position:relative}
+.info-board-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;grid-column:1/-1;flex-shrink:0;min-height:33px}
+.info-board-controls .header-brand{margin:0;flex-shrink:0}
+.info-board-controls .header-brand .brand-mark{width:32px;height:32px}
+.info-board-controls .header-board-select{flex:1;width:0;min-width:0;max-width:none;font-size:13px}
+.info-board-controls .header-board-create{position:static;flex:1 0 100%;width:100%;max-width:none;margin:0;padding:12px;box-shadow:none}
+.board-utility-controls{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0;min-height:33px;grid-column:1/-1}
+.board-utility-controls .search{min-width:0;width:min(280px,calc(100% - 42px))}
+.board-utility-controls .search input{width:100%;min-width:0;padding:6px 2px}
+.board-utility-controls .tools-trigger{flex-shrink:0}
+@media(max-width:1099px){
+  .board-utility-controls{margin-bottom:4px}
+  .board-utility-controls .search{width:min(280px,calc(100% - 42px))}
+}
+
+.info-column .board-utility-controls{position:static;width:100%;flex-shrink:0;justify-content:flex-start;margin:0;gap:8px}
+.info-column .board-utility-controls .search{flex:1;width:0;min-width:0}
+.info-column .board-utility-controls .search input{flex:1;width:0;min-width:0}
+
+.info-column .board-utility-controls .search{display:flex;align-items:center;gap:8px;flex:1;width:100%;padding:8px 10px;border:1px solid var(--skin-border,#cbd6cd);border-radius:7px;background:var(--skin-input,#fff);color:var(--skin-muted,#65786b);cursor:text}
+.info-column .board-utility-controls .search>svg{flex-shrink:0}
+.info-column .board-utility-controls .search input{padding:0;line-height:20px;border:0;background:transparent;color:var(--skin-text,#24362b)}
+.info-column .board-utility-controls .search:focus-within{border-color:var(--skin-accent,#315f49);outline:2px solid var(--skin-accent-soft,#315f4918);outline-offset:1px}
+.info-column .board-utility-controls .search input:focus-visible{outline:none}

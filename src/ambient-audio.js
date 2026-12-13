@@ -1,10 +1,15 @@
 // Recorded ambience plus the original locally generated brown noise.
 export const ambientSounds=[
   {id:'storm',label:'Rain with thunder',file:'rain-thunder',credit:'RHumphries',source:'https://commons.wikimedia.org/wiki/File:Rhumphries_-_rbh-thunder-storm.ogg',license:'CC BY 3.0',licenseUrl:'https://creativecommons.org/licenses/by/3.0/'},
-  {id:'rain',label:'Rain · 10 minutes',file:'rain-long',format:'mp3',credit:'Iwan Gabovitch (qubodup)',source:'https://freesound.org/people/qubodup/sounds/212580/',license:'CC BY 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/'},
-  {id:'white',label:'White noise',file:'white',credit:'Omegatron / Binksternet',source:'https://commons.wikimedia.org/wiki/File:White_noise.ogg',license:'Public domain',licenseUrl:'https://commons.wikimedia.org/wiki/File:White_noise.ogg'},
+  {id:'rain',label:'Rain',file:'rain-long',format:'mp3',credit:'Iwan Gabovitch (qubodup)',source:'https://freesound.org/people/qubodup/sounds/212580/',license:'CC BY 4.0',licenseUrl:'https://creativecommons.org/licenses/by/4.0/'},
+  {id:'white',label:'White noise',file:'white-long',format:'mp3',credit:'vrlmrtnz',source:'https://freesound.org/people/vrlmrtnz/sounds/361849/',license:'CC0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/'},
   {id:'brown',label:'Brown noise'},
-  {id:'lake',label:'Wild lake · birds & wildlife',file:'lake-birds',format:'mp3',credit:'soundofsong',source:'https://freesound.org/people/soundofsong/sounds/640782/',license:'CC0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/'},
+  {id:'lake',label:'Wild lake',file:'lake-birds',format:'mp3',credit:'soundofsong',source:'https://freesound.org/people/soundofsong/sounds/640782/',license:'CC0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/'},
+  {"id":"creek","label":"Creek & frogs","file":"creek","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/841987/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
+  {"id":"indoor-storm","label":"Indoor thunderstorm","file":"indoor-storm","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/738092/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
+  {"id":"cat-purring","label":"Cat purring","file":"cat-purring","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/650575/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
+  {"id":"river","label":"Rushing river","file":"river","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/641340/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
+  {"id":"bush-birds","label":"Bush birds","file":"bush-birds","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/640783/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
 ]
 export class AmbientAudio {
   constructor(){this.media=null;this.disposed=false;this.playing=false;this.preset='storm';this.volume=.35;this.context=null;this.brownNodes=[];this.brownBuffer=null}
