@@ -11,6 +11,7 @@ import WeatherSidebar from './WeatherSidebar.vue'
 import StockQuotes from './StockQuotes.vue'
 import ImageAttachments from './ImageAttachments.vue'
 import CardActionMenu from './CardActionMenu.vue'
+import LinkGroupCard from './LinkGroupCard.vue'
 import TrashModal from './TrashModal.vue'
 import { themes, resolveTheme, applyTheme } from './themes.js'
 import { linkify } from './linkify.js'
@@ -71,6 +72,7 @@ onMounted(() => { clockInterval = setInterval(() => clock.value = new Date(), 10
 onUnmounted(() => clearInterval(clockInterval))
 const boards = ref([]), activeBoard = ref(1), boardForm = ref(false), boardName = ref('')
 const dropColumn=ref(null)
+const linkDropMode=ref(null),renameGroupKey=ref(null)
 const drafts = new Map()
 let linkClickQueue=Promise.resolve(), linkClickVersion=0
 const imageRefs = new Map(), imageOver = ref(null)
@@ -173,8 +175,31 @@ async function initialize() {
 const ordered = type => items.value.filter(x => x.type === type).sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(a.position) - Number(b.position) || Number(a.id) - Number(b.id))
 const visible = type => ordered(type).filter(x => [x.title, x.content, x.url, ...(x.tags || [])].join(' ').toLowerCase().includes(search.value.toLowerCase()) && (!tagFilter.value[type] || (x.tags || []).some(t => t.toLowerCase() === tagFilter.value[type].toLowerCase())))
 const isFiltered = type => !!search.value || !!tagFilter.value[type]
+function linkCards() {
+  const matches=visible('link'),seen=new Set(),cards=[]
+  for(const link of ordered('link')) {
+    if(!link.link_group){if(matches.includes(link))cards.push(link);continue}
+    if(seen.has(link.link_group))continue
+    seen.add(link.link_group)
+    const children=ordered('link').filter(x=>x.link_group===link.link_group)
+    const nameMatch=(link.link_group_name||'').toLowerCase().includes(search.value.toLowerCase())
+    const shown=children.filter(x=>matches.includes(x)||(nameMatch&&(!tagFilter.value.link||(x.tags||[]).includes(tagFilter.value.link))))
+    if(shown.length)cards.push({...link,title:link.link_group_name||'New group',children:shown})
+  }
+  return cards
+}
+async function linkGroupAction(action,item,extra={}) {
+  if(busy.value)return
+  busy.value=true;error.value=''
+  try {
+    const result=await request('POST',{action,...extra},item.id)
+    items.value=[...items.value.filter(x=>x.type!=='link'),...result.items]
+    status.value='Link group saved'
+    return result
+  }catch(e){error.value=e.message}finally{busy.value=false}
+}
 function cardGroups(type) {
-  const cards=visible(type)
+  const cards=type==='link'?linkCards():visible(type)
   const secondary=item=>type==='todo'?!!Number(item.completed):type==='note'?!!Number(item.archived):false
   const groups=[{id:'active',cards:cards.filter(item=>!secondary(item)),open:true}]
   if(type!=='link')groups.push({id:'inactive',label:type==='todo'?'Completed':'Archived',cards:cards.filter(secondary),open:type==='todo'?!hideDone.value:showArchived.value})
@@ -290,6 +315,7 @@ function startDrag(event, item) {
 }
 function canMoveTo(type) { return dragged.value && ['todo','note'].includes(dragged.value.type) && ['todo','note'].includes(type) }
 function columnDragOver(event,type) {
+  if(!busy.value&&type==='link'&&dragged.value?.type==='link'){event.preventDefault();event.dataTransfer.dropEffect='move';dropColumn.value='link';return}
   if(!busy.value && canMoveTo(type) && dragged.value.type!==type){event.preventDefault();event.dataTransfer.dropEffect='move';dropColumn.value=type}
 }
 async function moveCard(source,type) {
@@ -304,9 +330,16 @@ async function moveCard(source,type) {
 }
 async function columnDrop(event,type) {
   const source=dragged.value;dropColumn.value=null;dragged.value=null;over.value=null
+  if(type==='link'&&source?.type==='link'&&source.link_group&&!source._wholeGroup){event.preventDefault();await linkGroupAction('link-ungroup',source);return}
   if(source&&source.type!==type){event.preventDefault();await moveCard(source,type)}
 }
 function dragOver(event, item) {
+  if(dragged.value?.type==='link'&&item.type==='link'&&!busy.value&&dragged.value.id!==item.id){
+    event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='move';over.value=item.id
+    const rect=event.currentTarget.getBoundingClientRect(),y=event.clientY-rect.top
+    linkDropMode.value=dragged.value._wholeGroup?'reorder':y<Math.min(10,rect.height*.25)?'before':y>rect.height-Math.min(10,rect.height*.25)?'after':'group'
+    return
+  }
   if(event.dataTransfer.types.includes('Files')) {
     if(item.type!=='link'&&!busy.value){event.preventDefault();event.dataTransfer.dropEffect='copy';imageOver.value=item.id}
     return
@@ -317,9 +350,26 @@ function dragOver(event, item) {
 async function drop(event, target) {
   event.preventDefault()
   if(event.dataTransfer.types.includes('Files')){imageOver.value=null;if(target.type!=='link')await imageRefs.get(target.id)?.addFiles(event.dataTransfer.files);return}
-  const source = dragged.value; dragged.value = null; over.value = null;dropColumn.value=null
+  const source = dragged.value;let mode=linkDropMode.value
+  if(source?.type==='link'&&target.type==='link'&&!source._wholeGroup){const rect=event.currentTarget.getBoundingClientRect(),y=event.clientY-rect.top;mode=target.children&&event.currentTarget.classList.contains('link-group-row')?'group':y<Math.min(10,rect.height*.25)?'before':y>rect.height-Math.min(10,rect.height*.25)?'after':'group';if(source.link_group&&source.link_group===target.link_group&&!target.children)mode='within'}
+  dragged.value = null; over.value = null;dropColumn.value=null;linkDropMode.value=null
   if(source&&source.type!==target.type){await moveCard(source,target.type);return}
   if (!source || source.type !== target.type || source.id === target.id || busy.value || isFiltered(source.type)) return
+  if(source.type==='link') {
+    if(mode==='group'&&!source._wholeGroup){
+      if(source.link_group&&source.link_group===target.link_group)return
+      const result=await linkGroupAction('link-group',source,{target:target.id})
+      if(result&&!target.link_group)renameGroupKey.value=result.group
+      return
+    }
+    // Reordering moves a group as one block; a row dragged out becomes standalone.
+    if(mode!=='within'&&source.link_group&&!source._wholeGroup){await linkGroupAction('link-ungroup',source);if(error.value)return}
+    const list=ordered('link'),moving=source._wholeGroup?list.filter(x=>x.link_group===source.link_group):list.filter(x=>Number(x.id)===Number(source.id))
+    const rest=list.filter(x=>!moving.includes(x)),targets=rest.filter(x=>mode!=='within'&&target.link_group?x.link_group===target.link_group:Number(x.id)===Number(target.id))
+    if(!targets.length)return
+    const index=mode==='after'?rest.indexOf(targets.at(-1))+1:rest.indexOf(targets[0])
+    rest.splice(index,0,...moving);rest.sort((a,b)=>Number(b.pinned)-Number(a.pinned));await persistOrder('link',rest);return
+  }
   if(!!Number(source.pinned)!==!!Number(target.pinned)){status.value='Reorder cards within the pinned or unpinned group.';return}
   const list = ordered(source.type); const from = list.findIndex(x => x.id === source.id), to = list.findIndex(x => x.id === target.id)
   list.splice(from, 1); list.splice(to, 0, source)
@@ -408,7 +458,13 @@ onMounted(initialize)
           <template v-for="group in cardGroups(column.type)" :key="group.id">
             <button v-if="group.id==='inactive'" class="card-accordion-toggle" :aria-expanded="group.open" :aria-controls="`${column.type}-inactive-cards`" @click="toggleInactive(column.type)"><PhCaretUp v-if="group.open" :size="16" weight="fill" /><PhCaretDown v-else :size="16" weight="fill" /><span>{{group.open?'Hide':'Show'}} {{group.label.toLowerCase()}}</span></button>
             <div v-show="group.open" :id="group.id==='inactive'?`${column.type}-inactive-cards`:undefined" class="card-group" :class="{'inactive-cards':group.id==='inactive'}">
-          <div v-for="item in group.cards" :key="item.id" class="card" @dblclick="editOnDoubleClick($event,item)" :class="{ done: Number(item.completed), pinned: Number(item.pinned), dragging: dragged?.id === item.id, 'drop-target': over === item.id, 'image-drop-target': imageOver === item.id }" @dragover="dragOver($event, item)" @drop.stop="drop($event, item)" @dragleave="over === item.id && (over = null); imageOver === item.id && (imageOver = null)">
+          <template v-for="item in group.cards" :key="item.id">
+          <div v-if="item.children" class="card link-group-card" :class="{'link-group-target':over===item.id&&linkDropMode==='group','link-drop-before':over===item.id&&linkDropMode==='before','link-drop-after':over===item.id&&linkDropMode==='after'}" @dragover="dragOver($event,item)" @drop.stop="drop($event,item)" @dragleave="!$event.currentTarget.contains($event.relatedTarget)&&(over=null)">
+            <LinkGroupCard :item="item" :busy="busy" :filtered="isFiltered('link')" :rename-key="renameGroupKey" @rename="linkGroupAction('link-group-name',item,{name:$event});renameGroupKey=null" @edit="open('link',$event)" @copy="copyUrl" @remove="remove" @visit="floatLink" @detach="linkGroupAction('link-ungroup',$event)" @drag="startDrag" @dragend="dragged=null;over=null;linkDropMode=null" @rowover="($event,row)=>{if(dragged?.link_group===row.link_group){$event.preventDefault();over=row.id;linkDropMode='within'}else if(dragged?.type==='link'&&!busy){$event.preventDefault();over=item.id;linkDropMode='group'}}" @rowdrop="($event,row)=>drop($event,dragged?.link_group===row.link_group?row:item)" />
+            <span v-if="over===item.id&&linkDropMode==='group'" class="link-drop-label">Add to {{item.title}}</span>
+          </div>
+          <div v-else class="card" @dblclick="editOnDoubleClick($event,item)" :class="{ done: Number(item.completed), pinned: Number(item.pinned), dragging: dragged?.id === item.id, 'drop-target': over === item.id, 'link-group-target':column.type==='link'&&over===item.id&&linkDropMode==='group', 'link-drop-before':column.type==='link'&&over===item.id&&linkDropMode==='before','link-drop-after':column.type==='link'&&over===item.id&&linkDropMode==='after', 'image-drop-target': imageOver === item.id }" @dragover="dragOver($event, item)" @drop.stop="drop($event, item)" @dragleave="over === item.id && (over = null); imageOver === item.id && (imageOver = null)">
+            <span v-if="column.type==='link'&&over===item.id&&linkDropMode==='group'" class="link-drop-label">Create group</span>
             <div class="card-top"><CardActionMenu :title="item.title" :disabled="busy"><button :disabled="busy" :aria-label="`Edit ${item.title}`" title="Edit" @click="open(column.type, item)"><PhPencilSimple :size="15" /><span>Edit</span></button><button v-if="column.type==='note'" :disabled="busy" :aria-label="`Edit full screen ${item.title}`" title="Edit full screen" @click="open('note',item,true)"><PhArrowsOutSimple :size="15" /><span>Edit full screen</span></button><button class="pin-menu-action" :class="{'is-pinned':Number(item.pinned)}" :aria-pressed="!!Number(item.pinned)" :aria-label="`${Number(item.pinned)?'Unpin':'Pin'} ${item.title}`" :title="Number(item.pinned)?'Unpin card':'Pin card'" :disabled="busy" @click="togglePin(item)"><PhPushPin :size="15" :weight="Number(item.pinned)?'fill':'regular'" /><span>{{Number(item.pinned)?'Unpin':'Pin'}}</span></button><button v-if="column.type==='note'&&item.content" :aria-expanded="expandedNotes.has(Number(item.id))" :aria-controls="`note-description-${item.id}`" :aria-label="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" :title="expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'" @click="toggleNoteDescription(item)"><PhArrowsInSimple v-if="expandedNotes.has(Number(item.id))" :size="15" /><PhArrowsOutSimple v-else :size="15" /><span>{{expandedNotes.has(Number(item.id))?'Collapse description':'Show full description'}}</span></button><button v-if="column.type==='link'" :aria-label="`Copy URL of ${item.title}`" title="Copy URL" @click="copyUrl(item)"><PhCopy :size="15" /><span>Copy URL</span></button><button v-if="column.type==='note'" :aria-label="`Copy description of ${item.title}`" title="Copy description" @click="copyNote(item)"><PhCopy :size="15" /><span>Copy description</span></button><template v-if="column.type !== 'link'"><button :disabled="busy" :aria-label="`Add images to ${item.title}`" title="Add images" @click="imageRefs.get(item.id)?.openPicker()"><PhImage :size="15" /><span>Add images</span></button></template><button v-if="column.type==='note'" :disabled="busy" :aria-label="`${Number(item.archived)?'Unarchive':'Archive'} ${item.title}`" @click="toggleArchive(item)"><PhArrowUUpLeft v-if="Number(item.archived)" :size="15" /><PhArchive v-else :size="15" /><span>{{Number(item.archived)?'Unarchive note':'Archive note'}}</span></button><button :disabled="busy" :aria-label="`Delete ${item.title}`" title="Delete" @click="remove(item)"><PhTrash :size="15" /><span>Delete</span></button></CardActionMenu><button class="drag-handle" :draggable="!busy && (column.type!=='link' || !isFiltered(column.type))" :disabled="busy || (column.type==='link' && isFiltered(column.type))" :aria-label="column.type==='link'?'Drag to reorder; use arrow keys to move':'Drag to reorder or move between To-dos and Notes'" :title="column.type==='link'?'Drag within Links, or use ↑ and ↓':'Drag into To-dos / Notes, or use ← / → to move between them'" @dragstart="startDrag($event, item)" @dragend="dragged = null; over = null; dropColumn=null" @keydown.up.prevent="move(item, -1)" @keydown.down.prevent="move(item, 1)" @keydown.right.prevent="item.type==='todo' && moveCard(item,'note')" @keydown.left.prevent="item.type==='note' && moveCard(item,'todo')"><PhDotsSixVertical :size="20" /></button></div>
             <div class="card-title"><button v-if="column.type === 'todo'" class="check" :class="{ checked: Number(item.completed) }" :aria-label="Number(item.completed) ? 'Mark incomplete' : 'Mark complete'" :aria-pressed="!!Number(item.completed)" :disabled="busy" @click="toggle(item)"><PhCheck v-if="Number(item.completed)" :size="13" weight="bold" /></button><h3><a v-if="column.type === 'link'" :href="item.url" target="_blank" rel="noopener noreferrer" @click="floatLink(item)" @auxclick.middle="floatLink(item)">{{ item.title }} <PhArrowUpRight :size="18" /></a><template v-else>{{ item.title }}</template></h3></div>
             <p v-if="item.content && column.type !== 'link'" class="card-content" :class="{'description-expanded':column.type==='note'&&expandedNotes.has(Number(item.id))}" :id="column.type==='note'?`note-description-${item.id}`:undefined"><template v-for="(part,index) in linkify(item.content)" :key="index"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
@@ -417,6 +473,7 @@ onMounted(initialize)
             <ImageAttachments v-if="column.type !== 'link'" :ref="el => el ? imageRefs.set(item.id,el) : imageRefs.delete(item.id)" :item="item" :board="activeBoard" :disabled="busy" :show-picker-button="false" @order="applyOrder(column.type,$event)" @change="updateImages(item,$event)" @busy="busy=$event" @error="error=$event" />
             <footer v-if="item.due_date" class="card-footer"><span class="due" :class="{ overdue: overdue(item) }"><PhClock :size="13" /> {{ dueLabel(item.due_date) }}</span></footer>
           </div>
+          </template>
             <div v-if="group.id==='active'&&!loading&&!group.cards.length&&!forms[column.type]" class="empty-state"><p>{{isFiltered(column.type)?'No matching active cards.':column.type==='todo'?'No open to-dos.':column.type==='note'?'No active notes.':'No links yet.'}}</p></div>
             <p v-if="group.id==='inactive'&&!group.cards.length" class="inactive-empty">{{column.type==='todo'?'No completed to-dos.':'No archived notes.'}}</p>
             </div>

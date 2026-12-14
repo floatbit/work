@@ -95,25 +95,26 @@
   --skin-resize-handle:#5c7062;
 }
 
-/* Refined Light — warm paper, white cards, and accessible forest-green actions. */
+/* Paper retains the light preference key so existing settings carry over. */
 :root[data-palette=light]{
-  --skin-bg:#f3f5f1;--skin-panel:#fafbf8;--skin-card:#ffffff;--skin-raised:#e7ede7;
-  --skin-border:#cbd6cd;--skin-text:#24362b;--skin-body:#4c5f52;--skin-muted:#5d6f62;
-  --skin-accent:#315f49;--skin-accent-soft:#315f490d;--skin-success:#28734d;--skin-danger:#b63d43;
-  --module-icon-color:var(--skin-accent);--module-icon-background:transparent;--module-action-color:#718475;
-  --skin-header-border:#dce4da;--skin-panel-border:#dce4da;--skin-card-hover:#ffffff;
-  --skin-card-hover-border:#b8cbbd;--skin-pinned-border:#7ba68a;--skin-link:#28664a;--skin-link-hover:#18492f;
-  --skin-input:#ffffff;--skin-placeholder:#637666;--skin-focus-border:#56866b;--skin-control-divider:#dce4da;
-  --skin-on-accent:#ffffff;--skin-accent-hover:#244e39;--skin-tag-surface:#edf3eb;--skin-tag-border:#d3e0d0;
-  --skin-tag-selected:#dcebdc;--skin-tag-text:#285638;--skin-tag-selected-border:#7b9e80;
-  --skin-filter:#fafcf8;--skin-divider:#dce4da;--skin-check-border:#91a495;--skin-checkbox-border:#849c8a;
-  --skin-disabled:#7f9184;--skin-switch-off:#a5b3a8;--skin-alert-flash:#d6efde;--skin-stock:#ffffff;
-  --skin-stock-border:#dae4d8;--skin-selected-border:#799e82;--skin-slider-track:#c8d5c9;
-  --skin-tool-active:#7fa38b;--skin-option-border:#81a58a;--skin-loupe-border:#90a999;
-  --skin-drop-border:#83a08b;--skin-drop-surface:#315f4908;--skin-resize-handle:#b3c0b5;
-  --skin-on-success:#ffffff;--skin-weather-clear:#88620c;
+  --skin-bg:#eee9df;--skin-panel:#f6f2e9;--skin-card:#fffcf5;--skin-raised:#e7e0d3;
+  --skin-border:#cfc5b4;--skin-text:#302d27;--skin-body:#514b41;--skin-muted:#71685b;
+  --skin-accent:#76583e;--skin-accent-soft:#76583e0d;--skin-success:#42664b;--skin-danger:#a74337;
+  --module-icon-color:var(--skin-accent);--module-icon-background:transparent;--module-action-color:#776d60;
+  --skin-header-border:#d8cebe;--skin-panel-border:#d8cebe;--skin-card-hover:#fffdf8;
+  --skin-card-hover-border:#b4a58e;--skin-pinned-border:#a68a63;--skin-link:#705438;--skin-link-hover:#49351f;
+  --skin-input:#fffdf7;--skin-placeholder:#796f61;--skin-focus-border:#947351;--skin-control-divider:#d8cebe;
+  --skin-on-accent:#fffdf7;--skin-accent-hover:#60432e;--skin-tag-surface:#eee7da;--skin-tag-border:#d8cbb6;
+  --skin-tag-selected:#e5d8c3;--skin-tag-text:#62492f;--skin-tag-selected-border:#a68a63;
+  --skin-filter:#f6f2e9;--skin-divider:#d8cebe;--skin-check-border:#a29580;--skin-checkbox-border:#978872;
+  --skin-disabled:#877d6e;--skin-switch-off:#b8ad9b;--skin-alert-flash:#e2ebda;--skin-stock:#fffcf5;
+  --skin-stock-border:#ded4c4;--skin-selected-border:#a68a63;--skin-slider-track:#d4c8b5;
+  --skin-tool-active:#a68a63;--skin-option-border:#ab9270;--skin-loupe-border:#a99a84;
+  --skin-drop-border:#a38a67;--skin-drop-surface:#76583e08;--skin-resize-handle:#bfb29d;
+  --skin-on-success:#ffffff;--skin-weather-clear:#876015;
   color-scheme:light;color:var(--skin-text);background:var(--skin-bg);
 }
+
 :is([data-palette=ink-periwinkle],[data-palette=dark],[data-palette=light]) .workspace{background:var(--skin-bg)}
 :is([data-palette=ink-periwinkle],[data-palette=dark],[data-palette=light]) .topbar{border-color:var(--skin-header-border)}
 :is([data-palette=ink-periwinkle],[data-palette=dark],[data-palette=light]) .header-board-controls{color:var(--skin-accent)}
@@ -219,10 +220,10 @@
 :is([data-palette=dark],[data-palette=ink-periwinkle],[data-palette=light]) .time-column{padding-left:0;padding-right:0;border-width:0}
 :is([data-palette=dark],[data-palette=ink-periwinkle],[data-palette=light]) .resizable-main{column-gap:var(--column-gutter,18px)}
 
-[data-palette=light] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2365786b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+[data-palette=light] select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23776d60' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 [data-palette=light] input[type=checkbox]:checked{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 8 2.5 2.5L12 5' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-[data-palette=light] :is(.card:not(.composer),.time-card){border-color:#e3e9df;box-shadow:0 2px 5px #24362b06}
-[data-palette=light] :is(.card:not(.composer),.time-card):hover{border-color:var(--skin-card-hover-border);box-shadow:0 4px 12px #24362b0b}
+[data-palette=light] :is(.card:not(.composer),.time-card){border-color:#ded4c4;box-shadow:0 1px 2px #59452d0a,0 3px 8px #59452d04}
+[data-palette=light] :is(.card:not(.composer),.time-card):hover{border-color:var(--skin-card-hover-border);box-shadow:0 3px 10px #59452d10}
 [data-palette=light] .card.pinned{border-color:var(--skin-pinned-border)}
 [data-palette=light] .tools-dialog::backdrop{background:#1c302a55}
 [data-palette=light] :is(.rainy,.weather-compact-summary.rainy){color:#316c91}
@@ -240,3 +241,39 @@
 .theme-picker:hover{background:var(--skin-accent-soft,#426b4b0d);color:var(--module-icon-color,#426b4b)}
 .theme-picker:focus-within{outline:2px solid var(--skin-accent,#426b4b);outline-offset:2px}
 .theme-picker select{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+
+/* A quiet paper grain, confined to the workspace rather than its text surfaces. */
+[data-palette=light] .workspace{
+  background-color:var(--skin-bg);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23705b3f' opacity='.035' filter='url(%23grain)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
+}
+[data-palette=light] :is(.info-module,.tool-card){box-shadow:0 1px 2px #59452d07}
+
+/* Compact link folders use the same card surfaces and action menus as other cards. */
+.link-group-card{position:relative;padding:10px 11px!important}
+.link-group-heading{display:flex;align-items:center;gap:5px;min-height:26px}
+.link-group-heading h3{flex:1;min-width:0;margin:0;font-size:15px;overflow-wrap:anywhere;color:var(--skin-text)}
+.link-group-toggle{display:grid;place-items:center;padding:3px;color:var(--skin-accent)}
+.link-group-name-form{flex:1;min-width:0}.link-group-name-form input{width:100%;min-width:0;padding:4px 6px}
+.link-group-rows{margin-top:5px}.link-group-row{display:flex;align-items:center;gap:4px;min-height:34px;padding:4px 0 4px 19px;border-top:1px solid var(--skin-control-divider)}
+.link-group-row>a{flex:1;min-width:0;display:flex;align-items:center;gap:5px;color:var(--skin-text);font-size:14px;text-decoration:none;overflow-wrap:anywhere}
+.link-group-row>a:hover{color:var(--skin-link);text-decoration:underline}.link-group-row>a svg{flex-shrink:0;color:var(--skin-muted)}
+.link-group-card .drag-handle{position:static;flex-shrink:0}.link-group-card .card-gear{position:static}
+.link-group-card .link-group-row .card-gear{opacity:.6}.link-group-row:hover .card-gear,.link-group-row:focus-within .card-gear{opacity:1}
+.card.link-group-target{outline:2px solid var(--skin-accent);outline-offset:2px}
+.link-drop-label{display:block;background:var(--skin-accent);color:var(--skin-on-accent);border-radius:4px;padding:3px 6px;font-size:11px;margin:4px 0;pointer-events:none}
+.card.link-drop-before{box-shadow:0 -3px 0 var(--skin-accent)!important}.card.link-drop-after{box-shadow:0 3px 0 var(--skin-accent)!important}
+.column.link.column-move-target{outline:1px dashed var(--skin-accent);outline-offset:5px}
+
+/* Keep card chrome quiet until the card is being used. Preserve its layout space. */
+@media (hover:hover) and (pointer:fine){
+  .column .card :is(.card-gear,.drag-handle){opacity:0;pointer-events:none}
+  .column .card:is(:hover,:focus-within,.dragging) :is(.card-gear,.drag-handle),
+  .column .card .card-gear[aria-expanded=true]{opacity:1;pointer-events:auto}
+}
+
+@media (hover:hover) and (pointer:fine){
+  .time-card :is(.timer-control,.card-gear){opacity:0;pointer-events:none}
+  .time-card:is(:hover,:focus-within) :is(.timer-control,.card-gear),
+  .time-card .card-gear[aria-expanded=true]{opacity:1;pointer-events:auto}
+}

@@ -34,3 +34,6 @@ echo "Shared application settings and eyedropper image ready.\n";
 
 if (!$db->query("SHOW COLUMNS FROM items LIKE 'archived'")->fetch()) $db->exec('ALTER TABLE items ADD archived TINYINT(1) NOT NULL DEFAULT 0');
 echo "Note archiving ready.\n";
+
+if (!$db->query("SHOW COLUMNS FROM items LIKE 'link_group'")->fetch()) $db->exec("ALTER TABLE items ADD link_group VARCHAR(40) DEFAULT NULL, ADD link_group_name VARCHAR(100) DEFAULT NULL, ADD link_group_collapsed TINYINT(1) NOT NULL DEFAULT 0");
+echo "Link groups ready.\n";

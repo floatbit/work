@@ -64,6 +64,7 @@ try {
         $query = $db->prepare('SELECT * FROM items WHERE board_id = ? AND deleted_at IS NULL ORDER BY type, pinned DESC, position, id'); $query->execute([$boardId]);
         reply(['items' => array_map('itemWithTags', $query->fetchAll()), 'recent_tags' => recentTags($db)]);
     }
+    require __DIR__ . '/link-groups.php';
     if (($data['action'] ?? '') === 'restore') {
         if($method!=='POST')reply(['error'=>'Use POST to restore.'],405);
         $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT);
