@@ -47,7 +47,20 @@ with tempfile.TemporaryDirectory(prefix='work-links-qa-') as tmp:
   assert next(x for x in r['items'] if x['id']==c['id'])['link_group'] is None
   links=request('/api/index.php?board=1')[1]['items']
   assert all(x['link_group']==key for x in links if x['id'] in [a['id'],b['id']])
-  print('PASS: create/join, rename, collapse, detach, reload, Trash restore, tag/content preservation and cross-board/type validation')
+  command='  ssh deploy@example.com -p 2222  '
+  code,r=request('/api/index.php?board=1',{'type':'link','link_kind':'snippet','title':'SSH','content':command,'link_group':key,'tags':['Shared']})
+  assert code==201,r
+  snippet=r['item'];assert snippet['link_kind']=='snippet' and snippet['url'] is None and snippet['content']==command and snippet['link_group']==key and snippet['link_group_name']=='DBP'
+  code,r=request(f"/api/index.php?board=1&id={snippet['id']}",{'title':'SSH updated'},'PATCH');assert code==200 and r['item']['content']==command and r['item']['link_group']==key
+  for content in ['', 'line one\nline two','x'*4097]:
+   assert request('/api/index.php?board=1',{'type':'link','link_kind':'snippet','title':'Invalid','content':content})[0]==422
+  assert request('/api/index.php?board=1',{'type':'link','link_kind':'unknown','title':'Invalid','content':'text'})[0]==422
+  assert request('/api/index.php?board=1',{'type':'link','link_kind':'snippet','title':'Invalid group','content':'text','link_group':'missing-group'})[0]==409
+  assert act(snippet,'link-ungroup')[0]==200
+  code,r=request(f"/api/index.php?board=1&id={snippet['id']}",{},'DELETE');assert code==200
+  code,r=act(snippet,'restore',token=r['token']);assert code==200 and r['item']['link_kind']=='snippet' and r['item']['content']==command
+  assert act(snippet,'link-group',target=a['id'])[0]==200
+  print('PASS: groups and snippets, create/join, direct group selection, rename, detach, exact whitespace, editing, validation, Trash restore and cross-board boundaries')
  finally:
   if server:server.terminate();server.wait(timeout=5)
   subprocess.run([php,'-r',connect+'$db->exec("DROP DATABASE IF EXISTS `$n`");'],env=env,check=True)

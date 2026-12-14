@@ -277,3 +277,31 @@
   .time-card:is(:hover,:focus-within) :is(.timer-control,.card-gear),
   .time-card .card-gear[aria-expanded=true]{opacity:1;pointer-events:auto}
 }
+
+.link-composer-options{display:flex;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+.link-composer-options label{flex:1;min-width:90px}.link-composer-options select{display:block;width:100%;margin-top:5px}
+.snippet-input,.snippet-preview code,.group-snippet code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
+.snippet-copy-target{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;min-width:0;text-align:left;padding:0;color:var(--skin-text);font:inherit;font-weight:600}
+.snippet-copy-target>span{min-width:0;overflow-wrap:anywhere}.snippet-copy-target>svg{flex-shrink:0;color:var(--skin-accent)}
+.snippet-copy-target:hover{color:var(--skin-link)}
+.snippet-preview{display:flex;align-items:center;gap:7px;max-width:100%;width:100%;text-align:left;padding:0;margin-top:6px;color:var(--skin-body)}
+.snippet-preview code,.group-snippet code{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;min-width:0;font-weight:400}
+.snippet-preview code{flex:1}.snippet-copied,.group-snippet small{font:inherit;font-size:11px;color:var(--skin-success);flex-shrink:0}
+.link-group-row .group-snippet{flex:1;font-size:14px;font-weight:400}.group-snippet code{margin-top:3px;color:var(--skin-muted)}
+.link-add-menu{min-width:160px}
+.link-add-menu button:last-child:hover{color:var(--skin-text)}
+/* Match URL rows: title followed immediately by the item-type icon. */
+.link-group-row .group-snippet{justify-content:flex-start}
+.link-group-row .group-snippet>svg{color:var(--skin-muted)}
+.snippet-copy-target .snippet-copied{font-size:11px;font-weight:400;color:var(--skin-success)}
+
+/* Safari gives copy buttons native chrome unless their appearance is reset. */
+.snippet-copy-target,
+.snippet-copy-target:is(:hover,:active,:focus){
+  -webkit-appearance:none;appearance:none;background:transparent;border:0;border-radius:0;box-shadow:none;
+}
+
+@media (hover:hover) and (pointer:fine){
+  .column .card .snippet-copy-target>svg{opacity:0}
+  .column .card:is(:hover,:focus-within) .snippet-copy-target>svg{opacity:1}
+}

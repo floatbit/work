@@ -154,10 +154,16 @@ try {
     }
     $type = $data['type'] ?? '';
     $title = trim($data['title'] ?? ''); $content = trim($data['content'] ?? '');
-    $url = $type === 'link' ? trim($data['url'] ?? '') : null;
+    $linkKind=$type==='link'?($data['link_kind']??'url'):'url';
+    if (!in_array($linkKind,['url','snippet'],true)) reply(['error'=>'Choose a link or snippet.'],422);
+    if ($linkKind==='snippet') {
+        $content=$data['content']??'';
+        if (!is_string($content)||!trim($content)||mb_strlen($content)>4096||preg_match('/[\r\n]/',$content)) reply(['error'=>'Enter a single-line snippet (up to 4096 characters).'],422);
+    }
+    $url = $type === 'link' && $linkKind==='url' ? trim($data['url'] ?? '') : null;
     $due = $type === 'todo' ? ($data['due_date'] ?? null) : null; $due = $due ?: null;
     if (!in_array($type, ['todo', 'note', 'link'], true) || !$title || mb_strlen($title) > 255 || strlen($content) > 60000) reply(['error' => 'Add a title (up to 255 characters) and keep text under 60 KB.'], 422);
-    if ($type === 'link' && (strlen($url) > 2048 || !filter_var($url, FILTER_VALIDATE_URL) || !in_array(strtolower(parse_url($url, PHP_URL_SCHEME) ?? ''), ['http', 'https'], true))) reply(['error' => 'Enter a valid http or https URL.'], 422);
+    if ($type === 'link' && $linkKind==='url' && (strlen($url) > 2048 || !filter_var($url, FILTER_VALIDATE_URL) || !in_array(strtolower(parse_url($url, PHP_URL_SCHEME) ?? ''), ['http', 'https'], true))) reply(['error' => 'Enter a valid http or https URL.'], 422);
     if ($due && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) || date('Y-m-d', strtotime($due)) !== $due)) reply(['error' => 'Enter a valid due date.'], 422);
     $tags = $data['tags'] ?? [];
     if (!is_array($tags) || count($tags) > 20) reply(['error' => 'Use up to 20 tags per card.'], 422);
@@ -177,14 +183,23 @@ try {
         $step=['text'=>trim($step['text']),'done'=>!empty($step['done'])];
     }unset($step);
     $checklist=array_values(array_filter($checklist,fn($step)=>$step['text']!==''));
-    $values = [$title, $content, $url, $type === 'todo' && !empty($data['completed']) ? 1 : 0, $due, json_encode($tags),json_encode($checklist)];
+    $values = [$title, $content, $url, $type === 'todo' && !empty($data['completed']) ? 1 : 0, $due, json_encode($tags),json_encode($checklist),$linkKind];
     $db->beginTransaction();lockBoardOrder($db,$boardId);
     if ($method === 'POST') {
         $query = $db->prepare('SELECT position FROM items WHERE type = ? AND board_id = ? AND deleted_at IS NULL ORDER BY position DESC LIMIT 1 FOR UPDATE'); $query->execute([$type, $boardId]); $last = $query->fetchColumn();
-        $query = $db->prepare('INSERT INTO items (title, content, url, completed, due_date, tags, checklist, type, position, board_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $query = $db->prepare('INSERT INTO items (title, content, url, completed, due_date, tags, checklist, link_kind, type, position, board_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $query->execute(array_merge($values, [$type, $last === false ? 0 : (int)$last + 1, $boardId])); $id = $db->lastInsertId();
     } else {
-        $query = $db->prepare('UPDATE items SET title=?, content=?, url=?, completed=?, due_date=?, tags=?, checklist=? WHERE id=? AND board_id=? AND deleted_at IS NULL'); $query->execute(array_merge($values, [$id, $boardId]));
+        $query = $db->prepare('UPDATE items SET title=?, content=?, url=?, completed=?, due_date=?, tags=?, checklist=?, link_kind=? WHERE id=? AND board_id=? AND deleted_at IS NULL'); $query->execute(array_merge($values, [$id, $boardId]));
+    }
+    if ($type==='link' && array_key_exists('link_group',$data)) {
+        $key=$data['link_group'];
+        if ($key!==null && (!is_string($key)||strlen($key)>40)) {$db->rollBack();reply(['error'=>'Invalid group.'],422);}
+        if ($key) {
+            $g=$db->prepare("SELECT link_group_name FROM items WHERE board_id=? AND link_group=? AND type='link' AND deleted_at IS NULL LIMIT 1 FOR UPDATE");$g->execute([$boardId,$key]);$name=$g->fetchColumn();
+            if ($name===false) {$db->rollBack();reply(['error'=>'Group no longer exists on this board.'],409);}
+        }
+        $g=$db->prepare('UPDATE items SET link_group=?,link_group_name=? WHERE id=? AND board_id=?');$g->execute([$key?:null,$key?$name:null,$id,$boardId]);
     }
     if (in_array($type, ['todo', 'note', 'link'], true)) {
         $tagQuery = $db->prepare('INSERT INTO global_tags (name, last_used_at) VALUES (?, CURRENT_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE last_used_at=CURRENT_TIMESTAMP(6)');

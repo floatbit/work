@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS items (
  checklist TEXT DEFAULT NULL,
  deleted_at DATETIME DEFAULT NULL,
  undo_token VARCHAR(64) DEFAULT NULL,
+ link_kind ENUM('url','snippet') NOT NULL DEFAULT 'url',
  link_group VARCHAR(40) DEFAULT NULL,
  link_group_name VARCHAR(100) DEFAULT NULL,
  link_group_collapsed TINYINT(1) NOT NULL DEFAULT 0,

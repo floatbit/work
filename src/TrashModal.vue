@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, nextTick, onUnmounted } from 'vue'
-import { PhTrash, PhX, PhArrowUUpLeft, PhCheck, PhNote, PhArrowUpRight } from '@phosphor-icons/vue'
+import { PhClipboardText, PhTrash, PhX, PhArrowUUpLeft, PhCheck, PhNote, PhArrowUpRight } from '@phosphor-icons/vue'
 const props=defineProps({boardId:Number,boards:{type:Array,default:()=>[]}}),emit=defineEmits(['restored'])
 const dialog=ref(null),scope=ref(0),items=ref([]),search=ref(''),loading=ref(false),restoring=ref(null),error=ref(''),status=ref('')
 let controller,revision=0,returnFocus
@@ -36,11 +36,11 @@ defineExpose({open})
 <template>
 <Teleport to="body"><dialog ref="dialog" class="trash-dialog" aria-labelledby="trash-title" @cancel.prevent="close">
   <header class="trash-heading"><h2 id="trash-title"><PhTrash :size="21" />Trash</h2><button aria-label="Close Trash" title="Close Trash" :disabled="!!restoring" @click="close"><PhX :size="22" /></button></header>
-  <p class="trash-help">Deleted to-dos, notes, and links stay here for 30 days. Restore returns them to their original board and column.</p>
+  <p class="trash-help">Deleted to-dos, notes, links, and snippets stay here for 30 days. Restore returns them to their original board and column.</p>
   <div class="trash-filters"><label>Board<select v-model.number="scope" :disabled="!!restoring" @change="load"><option :value="0">All boards</option><option v-for="board in boards" :key="board.id" :value="Number(board.id)">{{board.name}}</option></select></label><label>Search<input v-model="search" type="search" placeholder="Search Trash…" aria-label="Search Trash"></label></div>
   <p v-if="error" class="trash-error" role="alert">{{error}} <button :disabled="loading||!!restoring" @click="load">Refresh Trash</button></p>
   <p v-if="status" class="trash-status" role="status">{{status}}</p>
   <p v-if="loading" class="trash-help" role="status">Loading Trash…</p>
-  <div v-else class="trash-groups"><section v-for="group in groups" :key="group.id" :aria-label="`${group.name} deleted items`"><h3>{{group.name}}</h3><article v-for="item in group.items" :key="item.id" class="trash-item"><component :is="icons[item.type]" class="trash-kind-icon" :size="18" /><div class="trash-item-content"><h4>{{item.title}}</h4><small>{{labels[item.type]}} · Deleted {{date(item.deleted_ms)}} · {{daysLeft(item)}} {{daysLeft(item)===1?'day':'days'}} left</small><p v-if="item.content">{{item.content.slice(0,180)}}{{item.content.length>180?'…':''}}</p><small v-if="item.attachments.length">{{item.attachments.length}} {{item.attachments.length===1?'image':'images'}} retained</small></div><button class="trash-restore" :disabled="!!restoring" :aria-label="`Restore ${item.title}`" @click="restore(item)"><PhArrowUUpLeft :size="16" />{{restoring===item.id?'Restoring…':'Restore'}}</button></article></section><p v-if="!groups.length" class="trash-help">{{search.trim()?'No matching deleted items.':scope?'No deleted items in this board.':'Trash is empty.'}}</p></div>
+  <div v-else class="trash-groups"><section v-for="group in groups" :key="group.id" :aria-label="`${group.name} deleted items`"><h3>{{group.name}}</h3><article v-for="item in group.items" :key="item.id" class="trash-item"><component :is="item.link_kind==='snippet'?PhClipboardText:icons[item.type]" class="trash-kind-icon" :size="18" /><div class="trash-item-content"><h4>{{item.title}}</h4><small>{{item.link_kind==='snippet'?'Snippet':labels[item.type]}} · Deleted {{date(item.deleted_ms)}} · {{daysLeft(item)}} {{daysLeft(item)===1?'day':'days'}} left</small><p v-if="item.content">{{item.content.slice(0,180)}}{{item.content.length>180?'…':''}}</p><small v-if="item.attachments.length">{{item.attachments.length}} {{item.attachments.length===1?'image':'images'}} retained</small></div><button class="trash-restore" :disabled="!!restoring" :aria-label="`Restore ${item.title}`" @click="restore(item)"><PhArrowUUpLeft :size="16" />{{restoring===item.id?'Restoring…':'Restore'}}</button></article></section><p v-if="!groups.length" class="trash-help">{{search.trim()?'No matching deleted items.':scope?'No deleted items in this board.':'Trash is empty.'}}</p></div>
 </dialog></Teleport>
 </template>
