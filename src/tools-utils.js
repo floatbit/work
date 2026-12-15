@@ -61,3 +61,33 @@ export function moveToolToSlot(slots,id,target) {
   ;[result[from],result[target]]=[result[target],result[from]]
   return result
 }
+
+// Explicit Enter submission also works for forms with multiple text fields and no submit button.
+export function submitToolOnEnter(event){
+  if(event.isComposing||event.repeat||event.target?.tagName!=='INPUT')return
+  event.preventDefault()
+  event.currentTarget.requestSubmit()
+}
+
+export function migrateServerToolSlots(saved){
+  if(!Array.isArray(saved))return saved
+  let found=saved.includes('server-access')
+  return saved.map(id=>{
+    if(!['theme-path','ssh-commands'].includes(id))return id
+    if(found)return null
+    found=true;return 'server-access'
+  })
+}
+export function layoutToolSlots(slots,columns,wideId='server-access'){
+  const result=Array(slots.length).fill(null),occupied=new Set()
+  for(let desired=0;desired<slots.length;desired++){
+    const id=slots[desired];if(!id)continue
+    const span=id===wideId?Math.min(2,columns):1
+    let index=desired
+    while(index%columns+span>columns||Array.from({length:span},(_,offset)=>index+offset).some(cell=>occupied.has(cell)))index++
+    while(result.length<=index+span-1)result.push(null)
+    result[index]=id
+    for(let offset=0;offset<span;offset++)occupied.add(index+offset)
+  }
+  return {slots:result,occupied}
+}

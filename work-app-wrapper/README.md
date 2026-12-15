@@ -19,6 +19,7 @@ Start the existing MAMP web server and MySQL before opening Work. If the website
 ## Behavior
 
 - Dashboard links stay in Work. External links open in your default browser (set Firefox as your macOS default if desired).
+- Command-Shift-K is a global shortcut: while Work is running, it brings the window to the front (including hidden/closed/minimized windows) and opens Tools from any app. It always opens Tools rather than toggling it closed. Work must remain running; quitting Work unregisters the shortcut. View → Open Tools provides the same action. Registration conflicts show an explanatory alert. Requests made while the page is loading are delivered once Vue is ready.
 - Command-R refreshes the website. Website updates need a refresh, not a wrapper rebuild.
 - Standard Copy, Paste, Cut, Select All and editing Undo/Redo work through macOS menus. The website’s search, Tools and new-card shortcuts remain available.
 - Image selection uses the native macOS file picker; WebKit handles dropped and pasted images.

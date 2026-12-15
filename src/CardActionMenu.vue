@@ -15,6 +15,12 @@ async function show() {
   const top = rect.bottom + 5 + menu.height > innerHeight - 8 ? rect.top - menu.height - 5 : rect.bottom + 5
   position.value = { left: `${Math.max(8, Math.min(rect.right - menu.width, innerWidth - menu.width - 8))}px`, top: `${Math.max(8, top)}px` }
 }
+async function editCard() {
+  if (props.disabled) return
+  await show()
+  const first = panel.value?.querySelector('button:not(:disabled)')
+  if (first && /^edit\b/i.test(first.textContent.trim())) { first.click(); close() }
+}
 function scheduleDismiss() { cancelDismiss(); dismissTimer = setTimeout(() => { if (!panel.value?.contains(document.activeElement) && document.activeElement !== trigger.value) close() }, 150) }
 function focusOut(event) { if (!panel.value?.contains(event.relatedTarget) && event.relatedTarget !== trigger.value) close() }
 function outside(event) { if (!panel.value?.contains(event.target) && !trigger.value?.contains(event.target)) close() }
@@ -25,6 +31,6 @@ onMounted(() => { document.addEventListener('pointerdown',outside); document.add
 onUnmounted(() => { close(); document.removeEventListener('pointerdown',outside); document.removeEventListener('keydown',escape); window.removeEventListener('resize',close); document.removeEventListener('scroll',onScroll,true) })
 </script>
 <template>
-  <button ref="trigger" class="card-gear" :disabled="disabled" :aria-label="`Actions for ${title}`" :aria-expanded="opened" :aria-controls="opened?id:undefined" title="Card actions" @pointerenter="show" @pointerleave="scheduleDismiss" @focus="show" @blur="focusOut" @click.stop="show" @keydown.down.prevent="focusFirst"><PhGear :size="15" /></button>
+  <button ref="trigger" class="card-gear" :disabled="disabled" :aria-label="`Actions for ${title}`" :aria-expanded="opened" :aria-controls="opened?id:undefined" title="Click to edit · Hover for actions" @pointerenter="show" @pointerleave="scheduleDismiss" @focus="show" @blur="focusOut" @click.stop="editCard" @keydown.down.prevent="focusFirst"><PhGear :size="15" /></button>
   <Teleport to="body"><div v-if="opened" :id="id" ref="panel" class="card-action-menu" role="group" :aria-label="`Actions for ${title}`" :style="position" @pointerenter="cancelDismiss" @pointerleave="scheduleDismiss" @focusout="focusOut" @click="close"><slot /></div></Teleport>
 </template>

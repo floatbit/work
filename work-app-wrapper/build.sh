@@ -6,7 +6,7 @@ xcrun swiftc Sources/MakeIcon.swift -module-cache-path build/module-cache -o bui
 build/make-icon build/Work.iconset
 iconutil -c icns build/Work.iconset -o build/Work.app/Contents/Resources/Work.icns
 xcrun swiftc -parse-as-library Sources/Work.swift -O -module-cache-path build/module-cache \
-  -target "$(uname -m)-apple-macosx13.0" -framework AppKit -framework WebKit \
+  -target "$(uname -m)-apple-macosx13.0" -framework AppKit -framework WebKit -framework Carbon \
   -o build/Work.app/Contents/MacOS/Work
 cp Resources/Info.plist build/Work.app/Contents/Info.plist
 plutil -lint build/Work.app/Contents/Info.plist

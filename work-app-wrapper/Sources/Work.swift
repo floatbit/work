@@ -1,14 +1,19 @@
 import AppKit
 import WebKit
+import Carbon.HIToolbox
 import UniformTypeIdentifiers
 
 @main
-final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     static let home = URL(string: "http://work.localhost/")!
     private var window: NSWindow!
     private var webView: WKWebView!
     private var errorPanel: NSStackView!
     private var errorDetail: NSTextField!
+
+    private var toolsHotKey: EventHotKeyRef?
+    private var toolsHotKeyHandler: EventHandlerRef?
+    private var pendingToolsOpen = false
 
     static func main() {
         let app = NSApplication.shared
@@ -22,6 +27,12 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         buildMenus()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        configuration.userContentController.add(self, name: "workToolsReady")
+        configuration.userContentController.addUserScript(WKUserScript(source: """
+            window.addEventListener('work-tools-ready', () => {
+                window.webkit.messageHandlers.workToolsReady.postMessage(true);
+            });
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.mediaTypesRequiringUserActionForPlayback = []
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
@@ -52,6 +63,67 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         buildErrorPanel(in: container)
         showWindow(nil)
         loadHome(nil)
+        registerToolsHotKey()
+    }
+
+    private func registerToolsHotKey() {
+        var type = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        let installed = InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+            guard let event, let context else { return OSStatus(eventNotHandledErr) }
+            var hotKey = EventHotKeyID()
+            let result = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                                          MemoryLayout<EventHotKeyID>.size, nil, &hotKey)
+            guard result == noErr, hotKey.signature == OSType(0x574f524b), hotKey.id == 1 else { return OSStatus(eventNotHandledErr) }
+            Unmanaged<WorkApp>.fromOpaque(context).takeUnretainedValue().openTools(nil)
+            return noErr
+        }, 1, &type, context, &toolsHotKeyHandler)
+        guard installed == noErr else { reportHotKeyFailure(installed); return }
+        let hotKeyID = EventHotKeyID(signature: OSType(0x574f524b), id: 1)
+        let registered = RegisterEventHotKey(UInt32(kVK_ANSI_K), UInt32(cmdKey | shiftKey), hotKeyID,
+                                            GetApplicationEventTarget(), 0, &toolsHotKey)
+        if registered != noErr { reportHotKeyFailure(registered) }
+    }
+
+    private func reportHotKeyFailure(_ status: OSStatus) {
+        let alert = NSAlert()
+        alert.messageText = "Work couldn’t register ⌘⇧K"
+        alert.informativeText = "Another app may already use this global shortcut (error \(status)). You can still open Tools from Work’s View menu."
+        alert.addButton(withTitle: "OK")
+        alert.beginSheetModal(for: window, completionHandler: nil)
+    }
+
+    @objc private func openTools(_ sender: Any?) {
+        pendingToolsOpen = true
+        showWindow(nil)
+        if !errorPanel.isHidden { loadHome(nil) } else { deliverToolsRequest() }
+    }
+
+    private func deliverToolsRequest() {
+        guard pendingToolsOpen, isDashboard(webView.url ?? Self.home) else { return }
+        webView.evaluateJavaScript("""
+            (() => {
+                if (document.documentElement.dataset.workToolsReady !== 'true') return false;
+                window.dispatchEvent(new Event('work-open-tools'));
+                return true;
+            })()
+            """) { [weak self] value, error in
+                if error == nil, value as? Bool == true { self?.pendingToolsOpen = false }
+            }
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "workToolsReady", message.frameInfo.isMainFrame,
+              let url = message.frameInfo.request.url, isDashboard(url) else { return }
+        deliverToolsRequest()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { deliverToolsRequest() }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if let toolsHotKey { UnregisterEventHotKey(toolsHotKey) }
+        if let toolsHotKeyHandler { RemoveEventHandler(toolsHotKeyHandler) }
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "workToolsReady")
     }
 
     private func buildMenus() {
@@ -81,6 +153,8 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         }
         let viewItem = NSMenuItem(); main.addItem(viewItem)
         let view = NSMenu(title: "View"); viewItem.submenu = view
+        let toolsItem = view.addItem(withTitle: "Open Tools", action: #selector(openTools(_:)), keyEquivalent: "k")
+        toolsItem.keyEquivalentModifierMask = [.command, .shift]
         view.addItem(withTitle: "Refresh", action: #selector(refresh), keyEquivalent: "r")
         view.addItem(withTitle: "Home", action: #selector(loadHome(_:)), keyEquivalent: "")
         let fullscreen = view.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
@@ -92,7 +166,7 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         NSApp.windowsMenu = windowMenu
         // App-owned actions use an explicit target; editing actions use the responder chain.
         for menu in [appMenu, file, view] {
-            for item in menu.items where [#selector(about), #selector(showWindow(_:)), #selector(openInBrowser), #selector(refresh), #selector(loadHome(_:))].contains(item.action) {
+            for item in menu.items where [#selector(about), #selector(openTools(_:)), #selector(showWindow(_:)), #selector(openInBrowser), #selector(refresh), #selector(loadHome(_:))].contains(item.action) {
                 item.target = self
             }
         }
@@ -122,6 +196,7 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     }
 
     @objc private func showWindow(_ sender: Any?) {
+        if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }

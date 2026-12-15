@@ -54,14 +54,6 @@ The player uses its original local Web Audio brown-noise generator (stereo noise
 - License: CC0 — https://creativecommons.org/publicdomain/zero/1.0/
 - Changes: high-quality MP3 preview adjusted by +11.6 dB and re-encoded to MP3. The creator looped the recording in REAPER; its loop structure is preserved. Repeated during playback.
 
-## cat-purring.mp3
-- Work: Cat purring (creator-prepared loop; 35.927 seconds)
-- Creator: soundofsong
-- Source: https://freesound.org/people/soundofsong/sounds/650575/
-- Source media: https://cdn.freesound.org/previews/650/650575_9782868-hq.mp3
-- License: CC0 — https://creativecommons.org/publicdomain/zero/1.0/
-- Changes: high-quality MP3 preview adjusted by +19.5 dB and re-encoded to MP3. The creator looped the recording in REAPER; its loop structure is preserved. Repeated during playback.
-
 ## river.mp3
 - Work: Rushing river (creator-prepared loop; 38.650 seconds)
 - Creator: soundofsong

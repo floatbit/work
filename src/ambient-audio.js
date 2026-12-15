@@ -7,7 +7,6 @@ export const ambientSounds=[
   {id:'lake',label:'Wild lake',file:'lake-birds',format:'mp3',credit:'soundofsong',source:'https://freesound.org/people/soundofsong/sounds/640782/',license:'CC0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/'},
   {"id":"creek","label":"Creek & frogs","file":"creek","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/841987/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
   {"id":"indoor-storm","label":"Indoor thunderstorm","file":"indoor-storm","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/738092/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
-  {"id":"cat-purring","label":"Cat purring","file":"cat-purring","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/650575/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
   {"id":"river","label":"Rushing river","file":"river","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/641340/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
   {"id":"bush-birds","label":"Bush birds","file":"bush-birds","format":"mp3","credit":"soundofsong","source":"https://freesound.org/people/soundofsong/sounds/640783/","license":"CC0","licenseUrl":"https://creativecommons.org/publicdomain/zero/1.0/"},
 ]

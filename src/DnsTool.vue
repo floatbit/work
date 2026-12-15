@@ -1,4 +1,5 @@
 <script setup>
+import {submitToolOnEnter} from './tools-utils.js'
 import { settingsStorage } from './settings-storage.js'
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { PhCopy, PhArrowClockwise } from '@phosphor-icons/vue'
@@ -31,7 +32,7 @@ function copyAll(){const lines=[`${data.value.domain} — ${propagation.value?da
 onUnmounted(()=>{disposed=true;controller?.abort();clearTimeout(timer);resolveWait?.()})
 </script>
 <template>
-<form class="dns-form" @submit.prevent="run"><label class="tools-field" :for="`tool-dns-${mode}`">Domain<input :id="`tool-dns-${mode}`" v-model="domain" placeholder="example.com" maxlength="2048" autocomplete="off" autocapitalize="none" spellcheck="false" :disabled="loading" required></label><div class="dns-form-actions"><select v-if="propagation" v-model="recordType" aria-label="DNS address type" :disabled="loading"><option value="A">IPv4 (A)</option><option value="AAAA">IPv6 (AAAA)</option></select><button class="primary" type="submit" :disabled="loading||!domain.trim()"><PhArrowClockwise v-if="loading" :size="15" />{{loading?'Checking…':propagation?'Check IPs':'Look up'}}</button></div></form>
+<form class="dns-form" @submit.prevent="run" @keydown.enter="submitToolOnEnter"><label class="tools-field" :for="`tool-dns-${mode}`">Domain<input :id="`tool-dns-${mode}`" v-model="domain" placeholder="example.com" maxlength="2048" autocomplete="off" autocapitalize="none" spellcheck="false" :disabled="loading" required></label><div class="dns-form-actions"><select v-if="propagation" v-model="recordType" aria-label="DNS address type" :disabled="loading"><option value="A">IPv4 (A)</option><option value="AAAA">IPv6 (AAAA)</option></select></div></form><p v-if="loading" class="tools-help" role="status">Checking DNS…</p>
 <p v-if="error" class="tools-error" role="alert">{{error}}</p><p v-if="info" class="tools-help" role="status">{{info}}</p>
 <template v-if="data">
 <div class="dns-result-heading"><strong>{{data.domain}}</strong><button v-if="propagation?resultRows.length:data.groups?.length" aria-label="Copy all DNS results" title="Copy all DNS results" @click="copyAll"><PhCopy :size="16" /></button></div>

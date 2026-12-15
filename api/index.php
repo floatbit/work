@@ -88,6 +88,23 @@ try {
         $order=moveItemToTop($db,$id,$boardId,$type);$db->commit();
         $q=$db->prepare('SELECT * FROM items WHERE id=? AND board_id=? AND deleted_at IS NULL');$q->execute([$id,$boardId]);reply(['item'=>itemWithTags($q->fetch()),'order'=>$order]);
     }
+    if (($data['action'] ?? '') === 'markdown-task') {
+        if ($method!=='POST') reply(['error'=>'Use POST to update a checkbox.'],405);
+        $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT);
+        $line=$data['line']??null;
+        if (!$id||!is_int($line)||$line<0||!is_bool($data['checked']??null)||!is_string($data['expected_content']??null)) reply(['error'=>'Invalid checkbox change.'],422);
+        $db->beginTransaction();lockBoardOrder($db,$boardId);
+        $q=$db->prepare("SELECT * FROM items WHERE id=? AND board_id=? AND type IN ('todo','note') AND deleted_at IS NULL FOR UPDATE");$q->execute([$id,$boardId]);$item=$q->fetch();
+        if (!$item) {$db->rollBack();reply(['error'=>'Card no longer exists on this board.'],404);}
+        if ($item['content']!==$data['expected_content']) {$db->rollBack();reply(['error'=>'This description changed in another window. Refresh the board before changing its checkboxes.'],409);}
+        $lines=explode("\n",$item['content']);
+        $pattern='/^((?:[\t ]*>[\t ]?)*[\t ]*(?:(?:[-+*]|\d+[.)])[\t ]+)?\[)([ xX]?)(\])/';
+        if (!isset($lines[$line])||!preg_match($pattern,$lines[$line])) {$db->rollBack();reply(['error'=>'Checkbox no longer exists. Refresh the board.'],422);}
+        $lines[$line]=preg_replace_callback($pattern,fn($m)=>$m[1].($data['checked']?'x':' ').$m[3],$lines[$line],1);
+        $q=$db->prepare('UPDATE items SET content=? WHERE id=? AND board_id=?');$q->execute([implode("\n",$lines),$id,$boardId]);
+        $q=$db->prepare('SELECT * FROM items WHERE id=? AND board_id=?');$q->execute([$id,$boardId]);$item=$q->fetch();$db->commit();
+        reply(['item'=>itemWithTags($item)]);
+    }
     if (($data['action'] ?? '') === 'archive') {
         if ($method !== 'POST') reply(['error'=>'Use POST to archive a note.'],405);
         $id=filter_var($_GET['id']??null,FILTER_VALIDATE_INT);
@@ -117,9 +134,9 @@ try {
         if ($method !== 'POST') reply(['error'=>'Use POST to update link order.'],405);
         $id=filter_var($_GET['id'] ?? null,FILTER_VALIDATE_INT);
         $db->beginTransaction();lockBoardOrder($db,$boardId);
-        $q=$db->prepare('SELECT type FROM items WHERE id=? AND board_id=? AND deleted_at IS NULL FOR UPDATE');$q->execute([$id,$boardId]);$type=$q->fetchColumn();
+        $q=$db->prepare('SELECT type,link_group FROM items WHERE id=? AND board_id=? AND deleted_at IS NULL FOR UPDATE');$q->execute([$id,$boardId]);$link=$q->fetch();$type=$link['type']??null;
         if($type!=='link') {$db->rollBack();reply(['error'=>'Link no longer exists on this board.'],404);}
-        $order=moveItemToTop($db,$id,$boardId,$type);$db->commit();reply(['order'=>$order]);
+        if(!empty($link['link_group'])){$q=$db->prepare("SELECT id FROM items WHERE board_id=? AND type='link' AND deleted_at IS NULL ORDER BY pinned DESC,position,id");$q->execute([$boardId]);$order=array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN));}else{$order=moveItemToTop($db,$id,$boardId,$type);}$db->commit();reply(['order'=>$order]);
     }
     if (($data['action'] ?? '') === 'reorder') {
         if ($method !== 'POST') reply(['error' => 'Use POST to reorder.'], 405);
@@ -158,7 +175,7 @@ try {
     if (!in_array($linkKind,['url','snippet'],true)) reply(['error'=>'Choose a link or snippet.'],422);
     if ($linkKind==='snippet') {
         $content=$data['content']??'';
-        if (!is_string($content)||!trim($content)||mb_strlen($content)>4096||preg_match('/[\r\n]/',$content)) reply(['error'=>'Enter a single-line snippet (up to 4096 characters).'],422);
+        if (!is_string($content)||!trim($content)||mb_strlen($content)>4096) reply(['error'=>'Enter a snippet (up to 4096 characters).'],422);
     }
     $url = $type === 'link' && $linkKind==='url' ? trim($data['url'] ?? '') : null;
     $due = $type === 'todo' ? ($data['due_date'] ?? null) : null; $due = $due ?: null;

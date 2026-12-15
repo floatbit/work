@@ -40,3 +40,19 @@ echo "Link groups ready.\n";
 
 if (!$db->query("SHOW COLUMNS FROM items LIKE 'link_kind'")->fetch()) $db->exec("ALTER TABLE items ADD link_kind ENUM('url','snippet') NOT NULL DEFAULT 'url'");
 echo "Snippets ready.\n";
+
+$db->exec(file_get_contents(__DIR__ . '/theme-paths-schema.sql'));
+echo "Theme path presets ready.\n";
+
+$db->exec(file_get_contents(__DIR__ . '/ssh-commands-schema.sql'));
+echo "SSH command presets ready.\n";
+
+$db->exec(file_get_contents(__DIR__ . '/server-access-schema.sql'));
+$db->beginTransaction();
+$q=$db->prepare('INSERT IGNORE INTO work_migrations (name) VALUES (?)');$q->execute(['server-access-presets-v1']);
+if($q->rowCount()){
+ $db->exec("INSERT IGNORE INTO server_access_presets (ssh_command,app_name,theme_name,entry_hash) SELECT '',app_name,theme_name,SHA2(CONCAT('',CHAR(0),app_name,CHAR(0),theme_name),256) FROM theme_path_presets");
+ $db->exec("INSERT IGNORE INTO server_access_presets (ssh_command,app_name,theme_name,entry_hash) SELECT command,'','',SHA2(CONCAT(command,CHAR(0),'',CHAR(0),''),256) FROM ssh_command_presets");
+}
+$db->commit();
+echo "Combined server entries ready; existing presets preserved.\n";

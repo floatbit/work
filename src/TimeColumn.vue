@@ -39,6 +39,15 @@ function nextText(entry) {
   const next = isRinging(entry) ? entry.next_occurrence_ms : entry.due_ms
   return next ? `Next: ${dateTime(next, entry.timezone)}` : 'Ringing now'
 }
+function alarmSummary(entry) {
+  const schedule=entry.recurring?alarmDaysLabel(entry.days):'One time'
+  if(entry.state==='disabled')return `${schedule} · Off`
+  if(entry.state==='done')return `${schedule} · Acknowledged`
+  const next=isRinging(entry)?entry.next_occurrence_ms:entry.due_ms
+  if(!next)return schedule
+  const day=dateTime(next,entry.timezone).startsWith('Today, ')?'Today':new Intl.DateTimeFormat('en-US',{timeZone:entry.timezone,month:'short',day:'numeric'}).format(Number(next))
+  return `${schedule} · ${day}`
+}
 async function request(method = 'GET', data, id) {
   const response = await fetch(`/api/times.php${id ? '?id='+id : ''}`, { method, headers:{'Content-Type':'application/json'}, ...(data ? { body:JSON.stringify(data) } : {}) })
   const result = await response.json()
@@ -156,10 +165,9 @@ onUnmounted(() => {disposed=true;clearInterval(tickInterval);clearInterval(pollI
       </form>
       <article v-for="entry in alarms" :key="entry.id" class="time-card" :class="{ringing:isRinging(entry), 'alarm-off':entry.state==='disabled'}">
         <strong v-if="entry.label" class="time-label">{{entry.label}}</strong>
-        <div class="alarm-time-row"><button class="alarm-time time-stop-target" :disabled="busy || entry.state==='disabled'" :aria-label="`Turn off ${entry.label || 'alarm'} at ${alarmTime(entry)}`" title="Turn off alarm" @click="isRinging(entry)?change(entry,'stop'):change(entry,'toggle',false)">{{alarmTime(entry)}}<span v-if="happensToday(entry)" class="alarm-today-dot" role="img" aria-label="Scheduled for today" title="Scheduled for today"></span></button><div class="alarm-card-controls"><button class="alarm-toggle" role="switch" :aria-checked="entry.state!=='disabled'" :aria-label="`${entry.label || 'Alarm'} on or off`" :disabled="busy" @click="change(entry,'toggle',entry.state==='disabled')"><span></span></button></div></div>
-        <p class="time-meta">{{entry.recurring ? alarmDaysLabel(entry.days) : 'One time'}}</p>
+        <div class="alarm-time-row"><button class="alarm-time time-stop-target" :disabled="busy || entry.state==='disabled'" :aria-label="`Turn off ${entry.label || 'alarm'} at ${alarmTime(entry)}`" title="Turn off alarm" @click="isRinging(entry)?change(entry,'stop'):change(entry,'toggle',false)">{{alarmTime(entry)}}<span v-if="happensToday(entry)" class="alarm-today-dot" role="img" aria-label="Scheduled for today" title="Scheduled for today"></span></button><div class="alarm-card-controls"><CardActionMenu :title="entry.label || 'alarm'" :disabled="busy"><button :disabled="busy" :aria-label="`Edit ${entry.label || 'alarm'}`" @click="open('alarm',entry)"><PhPencilSimple :size="15" /><span>Edit</span></button><button :disabled="busy" :aria-label="`Permanently delete ${entry.label || 'alarm'}`" @click="change(entry,'delete')"><PhTrash :size="15" /><span>Delete</span></button></CardActionMenu><button class="alarm-toggle" role="switch" :aria-checked="entry.state!=='disabled'" :aria-label="`${entry.label || 'Alarm'} on or off`" :disabled="busy" @click="change(entry,'toggle',entry.state==='disabled')"><span></span></button></div></div>
+        <p class="time-meta alarm-summary" :title="nextText(entry)">{{alarmSummary(entry)}}</p>
         <div v-if="isRinging(entry)" class="ringing-label" role="status">Alarm ringing</div>
-        <div class="alarm-bottom-row"><p class="next-alarm">{{nextText(entry)}}</p><div class="alarm-bottom-actions"><CardActionMenu :title="entry.label || 'alarm'" :disabled="busy"><button :disabled="busy" :aria-label="`Edit ${entry.label || 'alarm'}`" @click="open('alarm',entry)"><PhPencilSimple :size="15" /><span>Edit</span></button><button :disabled="busy" :aria-label="`Permanently delete ${entry.label || 'alarm'}`" @click="change(entry,'delete')"><PhTrash :size="15" /><span>Delete</span></button></CardActionMenu></div></div>
         <button v-if="isRinging(entry)" class="stop-sound" :disabled="busy" @click="change(entry,'stop')"><PhStop :size="13" weight="fill" />Stop sound</button>
       </article>
       <p v-if="!alarms.length && form!=='alarm'" class="time-empty">No alarms.</p>
