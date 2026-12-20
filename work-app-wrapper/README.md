@@ -1,6 +1,6 @@
 # Work for macOS
 
-A small AppKit/WKWebView app that opens **http://work.localhost/**. The Vue website, PHP APIs, MySQL database and browser version continue to work as before. No paid developer account, third-party runtime, or Xcode project is required for this local build.
+A small AppKit/WKWebView app that opens **https://work.floatbit.com/**. The Vue website, PHP APIs, MySQL database and browser version continue to work as before. No paid developer account, third-party runtime, or Xcode project is required for this local build.
 
 ## Build and use
 
@@ -14,7 +14,7 @@ open build/Work.app
 
 Drag `build/Work.app` to Applications to install it, then launch it from Applications or add it to the Dock. The build targets this Mac’s architecture and is ad-hoc signed for personal local use; it is not Developer ID signed or notarized for public distribution.
 
-Start the existing MAMP web server and MySQL before opening Work. If the website cannot load, the app displays Retry and Open MAMP. Opening MAMP does not automatically start its servers; start them in MAMP, then Retry.
+Work loads the live dashboard over HTTPS. Sign in separately in the app. MAMP is only needed for local development.
 
 ## Behavior
 
@@ -22,6 +22,7 @@ Start the existing MAMP web server and MySQL before opening Work. If the website
 - Command-Shift-K is a global shortcut: while Work is running, it brings the window to the front (including hidden/closed/minimized windows) and opens Tools from any app. It always opens Tools rather than toggling it closed. Work must remain running; quitting Work unregisters the shortcut. View → Open Tools provides the same action. Registration conflicts show an explanatory alert. Requests made while the page is loading are delivered once Vue is ready.
 - Command-R refreshes the website. Website updates need a refresh, not a wrapper rebuild.
 - Standard Copy, Paste, Cut, Select All and editing Undo/Redo work through macOS menus. The website’s search, Tools and new-card shortcuts remain available.
+- Spelling underlines, automatic spelling correction and automatic capitalization are disabled in the embedded website, including newly opened editors.
 - Image selection uses the native macOS file picker; WebKit handles dropped and pasted images.
 - Window size and position are remembered.
 - Closing the window keeps the app running. Click the Dock icon or choose File → Show Work (Command-0) to reopen it. Work → Quit Work (Command-Q) actually quits and stops its audio and timers.
@@ -39,6 +40,6 @@ Updates to the wrapper itself require rebuilding and replacing Work.app after qu
 
 - `Sources/Work.swift`: window, menus, navigation policy, file picker and connection failure UI.
 - `Sources/MakeIcon.swift`: generates a matching green “w.” app icon locally using AppKit.
-- `Resources/Info.plist`: application metadata and a local HTTP exception for work.localhost.
+- `Resources/Info.plist`: application metadata.
 - `build.sh`: compiles, creates the app bundle and ad-hoc signs it.
 - `build/Work.app`: ready-to-run application (generated).

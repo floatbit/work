@@ -1,4 +1,5 @@
 <?php
+if (is_file(__DIR__.'/../config/auth.local.php')) require __DIR__.'/../config/auth.local.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 require __DIR__ . '/time-functions.php';

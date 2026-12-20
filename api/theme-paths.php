@@ -1,4 +1,5 @@
 <?php
+if (is_file(__DIR__.'/../config/auth.local.php')) require __DIR__.'/../config/auth.local.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 function pathReply($data,$status=200){http_response_code($status);echo json_encode($data);exit;}

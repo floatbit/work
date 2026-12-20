@@ -1,4 +1,5 @@
 <?php
+if (is_file(__DIR__.'/config/auth.local.php')) require __DIR__.'/config/auth.local.php';
 $manifestFile = __DIR__ . '/dist/.vite/manifest.json';
 $entry = is_file($manifestFile) ? (json_decode(file_get_contents($manifestFile), true)['src/main.js'] ?? null) : null;
 ?>

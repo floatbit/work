@@ -4,7 +4,7 @@ export const settingKeys = [
   'work-scratchpad-expanded','work-weather-expanded','work-ambient-sound','work-ambient-volume','work-ambient-expanded','work-ambient-playing',
   'work-tools-layout','work-tools-order','work-tools-last','work-tools-tab','work-calculator-history','work-tools-string-length','work-tools-lorem-size',
   'work-tools-server-access-draft','work-tools-ssh-draft','work-tools-theme-path-draft','work-tools-case-text','work-tools-ratio','work-tools-ratio-history','work-tools-color-limit','work-tools-colors',
-  ...['propagation','records'].flatMap(mode=>['domain','type','empty'].map(field=>`work-tools-dns-${mode}-${field}`))
+  ...['propagation','records'].flatMap(mode=>['domain','type','empty','result'].map(field=>`work-tools-dns-${mode}-${field}`))
 ]
 const allowed = new Set(settingKeys), values = new Map(), pending = new Map()
 const pendingKey = 'work-settings-pending'

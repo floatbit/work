@@ -1,4 +1,5 @@
 <?php
+if (is_file(__DIR__.'/../config/auth.local.php')) require __DIR__.'/../config/auth.local.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 require __DIR__ . '/order-functions.php';
@@ -222,7 +223,7 @@ try {
         $tagQuery = $db->prepare('INSERT INTO global_tags (name, last_used_at) VALUES (?, CURRENT_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE last_used_at=CURRENT_TIMESTAMP(6)');
         foreach ($tags as $tag) $tagQuery->execute([$tag]);
     }
-    if($type==='note') moveItemToTop($db,$id,$boardId,$type);
+    if($type==='note' && $method==='POST') moveItemToTop($db,$id,$boardId,$type);
     $db->commit();
     $query = $db->prepare('SELECT * FROM items WHERE id=? AND board_id=? AND deleted_at IS NULL'); $query->execute([$id, $boardId]); $savedItem=itemWithTags($query->fetch());
     $orderQuery=$db->prepare('SELECT id FROM items WHERE board_id=? AND type=? AND deleted_at IS NULL ORDER BY pinned DESC,position,id');$orderQuery->execute([$boardId,$type]);

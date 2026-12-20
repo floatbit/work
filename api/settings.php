@@ -1,4 +1,5 @@
 <?php
+if (is_file(__DIR__.'/../config/auth.local.php')) require __DIR__.'/../config/auth.local.php';
 header('Cache-Control: no-store');
 function settingsReply($data, $status=200) { http_response_code($status); header('Content-Type: application/json; charset=utf-8'); echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); exit; }
 $method = $_SERVER['REQUEST_METHOD'];
@@ -37,7 +38,7 @@ try {
         $body = json_decode($raw,true);
         $values = $body['settings'] ?? null;
         if (!is_array($values) || count($values)>80) settingsReply(['error'=>'Invalid settings.'],422);
-        $allowed = ['work-expanded-notes','work-show-archived','work-theme','work-board','work-hide-completed','work-column-widths','work-undo-cards','work-show-stocks','work-scratchpad-expanded','work-weather-expanded','work-ambient-sound','work-ambient-volume','work-ambient-expanded','work-ambient-playing','work-tools-layout','work-tools-order','work-tools-last','work-tools-tab','work-calculator-history','work-tools-string-length','work-tools-lorem-size','work-tools-server-access-draft','work-tools-ssh-draft','work-tools-theme-path-draft','work-tools-case-text','work-tools-ratio','work-tools-ratio-history','work-tools-color-limit','work-tools-colors','work-tools-dns-propagation-domain','work-tools-dns-propagation-type','work-tools-dns-propagation-empty','work-tools-dns-records-domain','work-tools-dns-records-type','work-tools-dns-records-empty'];
+        $allowed = ['work-expanded-notes','work-show-archived','work-theme','work-board','work-hide-completed','work-column-widths','work-undo-cards','work-show-stocks','work-scratchpad-expanded','work-weather-expanded','work-ambient-sound','work-ambient-volume','work-ambient-expanded','work-ambient-playing','work-tools-layout','work-tools-order','work-tools-last','work-tools-tab','work-calculator-history','work-tools-string-length','work-tools-lorem-size','work-tools-server-access-draft','work-tools-ssh-draft','work-tools-theme-path-draft','work-tools-case-text','work-tools-ratio','work-tools-ratio-history','work-tools-color-limit','work-tools-colors','work-tools-dns-propagation-result','work-tools-dns-records-result','work-tools-dns-propagation-domain','work-tools-dns-propagation-type','work-tools-dns-propagation-empty','work-tools-dns-records-domain','work-tools-dns-records-type','work-tools-dns-records-empty'];
         foreach ($values as $key=>$value) {
             if (!in_array($key,$allowed,true) || !is_string($value) || strlen($value)>262144) settingsReply(['error'=>'Invalid setting key or value.'],422);
         }

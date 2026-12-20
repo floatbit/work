@@ -1,4 +1,5 @@
 <?php
+if (is_file(__DIR__.'/../config/auth.local.php')) require __DIR__.'/../config/auth.local.php';
 header('Cache-Control: no-store');
 require __DIR__ . '/order-functions.php';
 function imageReply($body,$status=200) { http_response_code($status);header('Content-Type: application/json; charset=utf-8');echo json_encode($body);exit; }
@@ -28,7 +29,7 @@ try {
     if($method==='DELETE') {
         $q=$db->prepare('DELETE FROM attachments WHERE id=? AND item_id=?');$q->execute([$id,$item]);
         if(!$q->rowCount()){$db->rollBack();imageReply(['error'=>'Image no longer exists.'],404);}
-        $order=$type==='note'?moveItemToTop($db,$item,$board,$type):null;$db->commit();
+        $order=null;$db->commit();
         imageReply(['ok'=>true,'order'=>$order]);
     }
     $file=$_FILES['image'] ?? null;
@@ -40,6 +41,6 @@ try {
     if((int)$q->fetchColumn()>=20) {$db->rollBack();imageReply(['error'=>'This card already has 20 images.'],422);}
     $name=mb_substr(basename($file['name']),0,255);
     $q=$db->prepare('INSERT INTO attachments (item_id,name,mime,bytes,width,height,image) VALUES (?,?,?,?,?,?,?)');
-    $q->execute([$item,$name,$mime,$file['size'],$info[0],$info[1],file_get_contents($file['tmp_name'])]);$id=(int)$db->lastInsertId();$order=$type==='note'?moveItemToTop($db,$item,$board,$type):null;$db->commit();
+    $q->execute([$item,$name,$mime,$file['size'],$info[0],$info[1],file_get_contents($file['tmp_name'])]);$id=(int)$db->lastInsertId();$order=null;$db->commit();
     imageReply(['attachment'=>['id'=>$id,'name'=>$name,'mime'=>$mime,'bytes'=>(int)$file['size'],'width'=>$info[0],'height'=>$info[1]],'order'=>$order],201);
 }catch(Throwable $e){if(isset($db)&&$db->inTransaction())$db->rollBack();error_log('Image attachment: '.$e->getMessage());imageReply(['error'=>'Could not save the image. Please try again.'],503);}

@@ -388,3 +388,24 @@
 .server-access-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
 .server-access-form>.theme-path-fields{display:contents}
 .server-access-form>.server-edit-heading{grid-column:1 / -1}
+
+/* Compact domain/address-type form, aligned at the input baseline. */
+.dns-form.dns-form-inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.dns-form-inline .tools-field{min-width:0;margin-bottom:0}.dns-form-inline .dns-form-actions{margin:0;align-self:end}
+.dns-form-inline .dns-form-actions select{width:auto;max-width:115px;min-width:0;height:38px}
+
+.case-copy-options button{display:flex;align-items:center;gap:10px;padding:9px 10px;min-height:0}
+.case-copy-options button>code{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;text-align:left}
+.case-copy-options button>.case-format-label{display:flex;align-items:center;gap:7px;flex-shrink:0;color:var(--skin-muted);font-size:11px;font-weight:400}
+.case-format-label svg{flex-shrink:0}
+
+@media(hover:hover) and (pointer:fine){
+  .tool-card .tool-action-icon,.tool-card .tool-drag-handle{opacity:0}
+  .tool-card .tool-drag-handle{pointer-events:none}
+  .tool-card:is(:hover,:focus-within,.tool-dragging) .tool-action-icon,
+  .tool-card:is(:hover,:focus-within,.tool-dragging) .tool-drag-handle{opacity:1;pointer-events:auto}
+}
+
+/* Completed and crossed-out text recedes consistently across the workspace. */
+.markdown-content :is(s,del),.markdown-task-text.is-checked,.card.done h3,.card-checklist .step-done span{opacity:.55}
+.markdown-content :is(s,del) :is(s,del,.markdown-task-text.is-checked){opacity:1}

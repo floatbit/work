@@ -1,4 +1,5 @@
 <?php
+if (is_file(__DIR__.'/../config/auth.local.php')) require __DIR__.'/../config/auth.local.php';
 require __DIR__.'/feed-functions.php';
 require __DIR__.'/stock-functions.php';
 if($_SERVER['REQUEST_METHOD']!=='GET')feedReply(['error'=>'Method not allowed.'],405);

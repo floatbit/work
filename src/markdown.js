@@ -8,7 +8,7 @@ markdown.renderer.rules.link_open=(tokens,index,options,env,renderer)=>{
   return renderer.renderToken(tokens,index,options)
 }
 markdown.renderer.rules.image=(tokens,index)=>markdown.utils.escapeHtml(tokens[index].content)
-export function renderMarkdown(text='',options={}){return markdown.render(String(text),{taskDisabled:!!options.disabled})}
+export function renderMarkdown(text='',options={}){return markdown.render(String(text),{taskDisabled:!!options.disabled,shortLinks:!!options.shortLinks})}
 
 const taskMarker=/^((?:[\t ]*>[\t ]?)*[\t ]*(?:(?:[-+*]|\d+[.)])[\t ]+)?\[)([ xX]?)(\])/
 export function setMarkdownTask(text,line,checked){
@@ -73,5 +73,24 @@ markdown.core.ruler.after('task_checkboxes','render_cross_block_strike',state=>{
     if(token.type!=='inline'||!token.meta?.sectionStrike)continue
     const open=new state.Token('s_open','s',1),close=new state.Token('s_close','s',-1)
     token.children.unshift(open);token.children.push(close)
+  }
+})
+
+// Shorten visible URL labels in cards while retaining their full destinations.
+markdown.core.ruler.after('linkify','short_card_urls',state=>{
+  if(!state.env.shortLinks)return
+  for(const block of state.tokens){
+    if(block.type!=='inline')continue
+    const tokens=block.children||[]
+    for(let i=0;i<tokens.length-2;i++){
+      const open=tokens[i],text=tokens[i+1],close=tokens[i+2]
+      if(open.type!=='link_open'||text.type!=='text'||close.type!=='link_close'||text.content.length<=60||!/^(?:https?:\/\/|www\.)\S+$/i.test(text.content))continue
+      try{
+        const url=new URL(/^www\./i.test(text.content)?'https://'+text.content:text.content)
+        if(!['http:','https:'].includes(url.protocol))continue
+        if(!open.attrGet('title'))open.attrSet('title',open.attrGet('href'))
+        text.content=url.origin+'/..../'+text.content.slice(-8)
+      }catch{}
+    }
   }
 })

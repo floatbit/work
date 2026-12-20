@@ -47,3 +47,12 @@ assert.ok(renderMarkdown('~~Section\n\n- [ ] Task~~').includes('data-task-line="
 assert.ok(!renderMarkdown('\\~~literal\n\nnot struck~~').includes('<s>'))
 assert.ok(!renderMarkdown('~~unclosed\n\nnormal').includes('<s>'))
 console.log('PASS: section strikethrough across paragraphs, URLs, nested lists and task lists; unmatched/escaped markers preserved')
+const longUrl='https://www.figma.com/design/TS6D0FOsT8jZGqxNAmQZH9/WeType-Website-2026?node-id=2046-392&p=f&t=tkbXabcawMDxV9MQ-0'
+const shortLink=renderMarkdown(longUrl,{shortLinks:true})
+assert.ok(shortLink.includes('>https://www.figma.com/..../'+longUrl.slice(-8)+'</a>'))
+assert.ok(shortLink.includes('href="'+longUrl.replaceAll('&','&amp;')+'"'))
+assert.ok(shortLink.includes('title="'+longUrl.replaceAll('&','&amp;')+'"'))
+assert.ok(renderMarkdown(`[Project design](${longUrl})`,{shortLinks:true}).includes('>Project design</a>'))
+assert.ok(!renderMarkdown(longUrl).includes('/..../'))
+assert.ok(!renderMarkdown('https://example.com/page',{shortLinks:true}).includes('/..../'))
+console.log('PASS: long card URLs shortened; full href/hover URL, named links, short URLs and editor preview preserved')

@@ -1,4 +1,5 @@
 <?php
+if (is_file(__DIR__.'/../config/auth.local.php')) require __DIR__.'/../config/auth.local.php';
 require __DIR__.'/feed-functions.php';
 require __DIR__.'/dns-functions.php';
 $method=$_SERVER['REQUEST_METHOD'];$mode=$_GET['mode']??'records';

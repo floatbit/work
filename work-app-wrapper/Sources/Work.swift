@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 @main
 final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
-    static let home = URL(string: "http://work.localhost/")!
+    static let home = URL(string: "https://work.floatbit.com/")!
     private var window: NSWindow!
     private var webView: WKWebView!
     private var errorPanel: NSStackView!
@@ -32,6 +32,33 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
             window.addEventListener('work-tools-ready', () => {
                 window.webkit.messageHandlers.workToolsReady.postMessage(true);
             });
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // Disable WebKit text correction on current and dynamically created editors.
+        configuration.userContentController.addUserScript(WKUserScript(source: """
+            (() => {
+                const selector = 'input,textarea,[contenteditable]';
+                const disable = field => {
+                    field.setAttribute('spellcheck', 'false');
+                    field.setAttribute('autocorrect', 'off');
+                    field.setAttribute('autocapitalize', 'off');
+                };
+                const update = root => {
+                    if (root.matches?.(selector)) disable(root);
+                    root.querySelectorAll?.(selector).forEach(disable);
+                };
+                new MutationObserver(changes => {
+                    for (const change of changes) for (const node of change.addedNodes) {
+                        if (node.nodeType === 1) update(node);
+                    }
+                }).observe(document, {childList: true, subtree: true});
+                document.addEventListener('focusin', event => {
+                    if (event.target.matches?.(selector)) disable(event.target);
+                }, true);
+                document.addEventListener('DOMContentLoaded', () => {
+                    document.documentElement.setAttribute('spellcheck', 'false');
+                    update(document);
+                }, {once: true});
+            })();
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.mediaTypesRequiringUserActionForPlayback = []
         webView = WKWebView(frame: .zero, configuration: configuration)
@@ -180,10 +207,7 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         errorDetail.font = .systemFont(ofSize: 15)
         let retry = NSButton(title: "Retry", target: self, action: #selector(loadHome(_:)))
         retry.bezelStyle = .rounded
-        let mamp = NSButton(title: "Open MAMP", target: self, action: #selector(openMAMP))
-        mamp.bezelStyle = .rounded
-        let buttons = NSStackView(views: [retry, mamp]); buttons.spacing = 12
-        errorPanel = NSStackView(views: [title, errorDetail, buttons])
+        errorPanel = NSStackView(views: [title, errorDetail, retry])
         errorPanel.orientation = .vertical; errorPanel.spacing = 20
         errorPanel.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(errorPanel)
@@ -208,18 +232,10 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         if !errorPanel.isHidden { loadHome(nil) } else { webView.reload() }
     }
     @objc private func openInBrowser() { NSWorkspace.shared.open(Self.home) }
-    @objc private func openMAMP() {
-        let url = URL(fileURLWithPath: "/Applications/MAMP/MAMP.app")
-        guard FileManager.default.fileExists(atPath: url.path) else {
-            showError("MAMP wasn’t found in /Applications/MAMP. Start your local server, then click Retry.")
-            return
-        }
-        NSWorkspace.shared.openApplication(at: url, configuration: .init(), completionHandler: nil)
-    }
     @objc private func about() {
         NSApp.orderFrontStandardAboutPanel(options: [
             .applicationName: "Work", .applicationVersion: "1.0",
-            .credits: NSAttributedString(string: "Your personal dashboard at work.localhost.\nClose the window to keep Work running. Use Quit Work to stop it.")
+            .credits: NSAttributedString(string: "Your personal dashboard at work.floatbit.com.\nClose the window to keep Work running. Use Quit Work to stop it.")
         ])
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -232,7 +248,7 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code == NSURLErrorCancelled { return }
-        showError("Start MAMP’s web server and MySQL, then click Retry.\n\n\(error.localizedDescription)")
+        showError("Check your connection to work.floatbit.com and click Retry.\n\n\(error.localizedDescription)")
     }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         if (error as NSError).code != NSURLErrorCancelled { showError(error.localizedDescription) }
@@ -241,7 +257,7 @@ final class WorkApp: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         showError("The web view stopped. Click Retry to reload your dashboard.")
     }
     private func isDashboard(_ url: URL) -> Bool {
-        url.scheme == "http" && url.host == "work.localhost" && (url.port == nil || url.port == 80)
+        url.scheme == Self.home.scheme && url.host == Self.home.host && (url.port == nil || url.port == 443)
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
