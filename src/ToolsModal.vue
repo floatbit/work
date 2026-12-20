@@ -14,7 +14,7 @@ const props=defineProps({visible:Boolean})
 const emit=defineEmits(['open','close'])
 const tools=[{id:'server-access',label:'Server Access',icon:PhTerminalWindow},{id:'calculator',label:'Calculator',icon:PhCalculator},{id:'strings',label:'Random strings',icon:PhShuffle},{id:'lorem',label:'Lorem ipsum',icon:PhTextT},{id:'case',label:'String Case & Slugifier',icon:PhTextAa},{id:'ratio',label:'Ratio Calculator',icon:PhBoundingBox},{id:'eyedropper',label:'Image Eyedropper',icon:PhEyedropper},{id:'dns-propagation',label:'DNS Propagation',icon:PhGlobeHemisphereWest},{id:'dns-records',label:'DNS Records',icon:PhListMagnifyingGlass}]
 const toolSlots=ref(normalizeToolSlots(migrateServerToolSlots(stored('work-tools-layout',null)),tools.map(tool=>tool.id),migrateServerToolSlots(stored('work-tools-order',[]))))
-const grid=ref(null),gridColumns=ref(3)
+const scrollArea=ref(null),grid=ref(null),gridColumns=ref(3)
 const orderedTools=computed(()=>toolSlots.value.filter(Boolean).map(id=>tools.find(tool=>tool.id===id)))
 const toolLayout=computed(()=>layoutToolSlots(toolSlots.value,gridColumns.value))
 const displaySlots=computed(()=>toolLayout.value.slots)
@@ -37,7 +37,7 @@ function syncGridColumns() {
 let gridObserver
 onMounted(()=>{gridObserver=new ResizeObserver(syncGridColumns);if(grid.value)gridObserver.observe(grid.value)})
 onUnmounted(()=>gridObserver?.disconnect())
-async function addToolRow(){if(slotCount.value+gridColumns.value>500)return;toolSlots.value=[...displaySlots.value,...Array(slotCount.value-displaySlots.value.length+gridColumns.value).fill(null)];notice.value='New row added';await nextTick();dialog.value?.scrollTo({top:dialog.value.scrollHeight,behavior:'smooth'})}
+async function addToolRow(){if(slotCount.value+gridColumns.value>500)return;toolSlots.value=[...displaySlots.value,...Array(slotCount.value-displaySlots.value.length+gridColumns.value).fill(null)];notice.value='New row added';await nextTick();scrollArea.value?.scrollTo({top:scrollArea.value.scrollHeight,behavior:'smooth'})}
 const rawSavedTool=stored('work-tools-last',stored('work-tools-tab','calculator')),savedTool=['theme-path','ssh-commands'].includes(rawSavedTool)?'server-access':rawSavedTool,lastTool=ref(tools.some(tool=>tool.id===savedTool)?savedTool:'calculator')
 const savedHistory=stored('work-calculator-history',[])
 const history=ref(Array.isArray(savedHistory)?savedHistory.filter(x=>typeof x?.expression==='string'&&typeof x?.result==='string').slice(0,5):[])
@@ -67,13 +67,12 @@ watch(()=>props.visible,async visible=>{
 })
 async function revealUpdatedTool(id){
   await nextTick()
-  const modal=dialog.value
+  const modal=scrollArea.value
   if(!props.visible||lastTool.value!==id)return
   const card=modal.querySelector(`[data-tool="${id}"]`)
   if(!card)return
   const bounds=modal.getBoundingClientRect(),rect=card.getBoundingClientRect()
-  const heading=modal.querySelector('.tools-heading')
-  const safeTop=bounds.top+modal.clientTop+(heading?.offsetHeight||0)+12
+  const safeTop=bounds.top+modal.clientTop+4
   const safeBottom=bounds.bottom-16
   if(rect.top>=safeTop&&rect.bottom<=safeBottom)return
   // A tall result card can exceed the viewport; align its heading without jumping on each poll.
@@ -105,7 +104,7 @@ defineExpose({open})
 </script>
 <template>
 <section v-show="visible" ref="dialog" id="workspace-tools" class="tools-dialog tools-workspace" aria-labelledby="tools-title"><header class="tools-heading column-heading"><div class="column-name"><span class="column-icon"><PhWrench :size="19" /></span><h2 id="tools-title">Tools</h2></div><p class="tools-header-status" role="status" aria-live="polite">{{notice}}</p><button class="add-icon" title="Close tools (Esc)" aria-label="Close tools" @click="close"><PhX :size="22" /></button></header>
-<div ref="grid" class="tools-grid" :class="{'tools-arranging':draggedTool}">
+<div ref="scrollArea" class="tools-scroll-area"><div ref="grid" class="tools-grid" :class="{'tools-arranging':draggedTool}">
 <section v-for="tool in orderedTools" :key="tool.id" class="tool-card" :style="slotStyle(toolIndex(tool.id),toolSpan(tool.id))" :class="{'last-used':lastTool===tool.id,'tool-drop-target':dropTool===toolIndex(tool.id)&&draggedTool!==tool.id,'tool-dragging':draggedTool===tool.id}" :id="`tool-panel-${tool.id}`" :data-tool="tool.id" :aria-labelledby="`tool-heading-${tool.id}`" @focusin="useTool(tool.id)" @pointerdown="useTool(tool.id)" @dragover="tool.id==='eyedropper'&&!draggedTool?eyedropperRef?.dragOver($event):toolDragOver($event,toolIndex(tool.id))" @drop="tool.id==='eyedropper'&&!draggedTool?eyedropperRef?.onDrop($event):finishToolDrop($event,toolIndex(tool.id))" @dragleave="dropTool===toolIndex(tool.id) && !$event.currentTarget.contains($event.relatedTarget) && (dropTool=null)">
 <header class="tool-card-header"><h3 class="tool-card-heading" :id="`tool-heading-${tool.id}`"><component :is="tool.icon" class="module-title-icon" :size="19" />{{tool.label}}</h3><div class="tool-card-actions"><button v-if="tool.id==='strings'" id="refresh-strings" title="Generate five new strings" aria-label="Generate five new strings" @click="refreshStrings"><PhArrowClockwise :size="19" /></button><button class="tool-drag-handle" draggable="true" :aria-label="`Reorder ${tool.label}`" title="Drag to a slot · Arrow keys move or swap" @dragstart="startToolDrag($event,tool.id)" @dragend="draggedTool=null;dropTool=null" @keydown="moveToolKey($event,tool.id)"><PhDotsSixVertical class="tool-action-icon" :size="20" /></button></div></header>
 <template v-if="tool.id==='calculator'"><form class="tools-calculation" @submit.prevent="evaluate" @keydown.enter="submitToolOnEnter"><label for="tool-calculation">Calculation</label><div><input id="tool-calculation" v-model="expression" placeholder="(125 + 80) * 1.08" autocomplete="off" spellcheck="false" maxlength="500"></div></form><p class="tools-help">Enter to calculate · + − * / ^ · % divides by 100</p><div v-if="result!==''" class="tools-result"><output aria-label="Calculation result">{{result}}</output><button title="Copy result" aria-label="Copy calculation result" @click="copy(result,'Result')"><PhCopy class="tool-action-icon" :size="18" /></button></div><p v-if="error" class="tools-error" role="alert">{{error}}</p><ol v-if="history.length" class="tools-history"><li v-for="(entry,index) in history" :key="index"><button :aria-label="`Reuse ${entry.expression} equals ${entry.result}`" title="Reuse calculation" @click="reuse(entry)"><span>{{entry.expression}}</span><strong>= {{entry.result}}</strong></button><button :aria-label="`Copy result ${entry.result}`" title="Copy result" @click="copy(entry.result,'Result')"><PhCopy class="tool-action-icon" :size="16" /></button></li></ol><p v-else class="tools-help">Your calculations will appear here.</p></template>
@@ -119,5 +118,5 @@ defineExpose({open})
 <DnsTool v-if="tool.id==='dns-records'" mode="records" @copy="copy" @updated="revealUpdatedTool('dns-records')" />
 </section>
 <div v-for="index in emptySlots" :key="`empty-${index}`" class="tool-empty-slot" :class="{'tool-slot-target':dropTool===index}" :style="slotStyle(index)" :aria-label="`Empty tool slot, row ${Math.floor(index/gridColumns)+1}, column ${index%gridColumns+1}`" @dragover="toolDragOver($event,index)" @drop="finishToolDrop($event,index)" @dragleave="dropTool===index&&(dropTool=null)"><span>Drop tool here</span></div>
-</div><footer class="tools-layout-footer"><button class="tools-add-row" :disabled="slotCount+gridColumns>500" @click="addToolRow"><PhPlus :size="16" />Add row</button><kbd>Esc to close</kbd></footer></section>
+</div><footer class="tools-layout-footer"><button class="tools-add-row" :disabled="slotCount+gridColumns>500" @click="addToolRow"><PhPlus :size="16" />Add row</button><kbd>Esc to close</kbd></footer></div></section>
 </template>
