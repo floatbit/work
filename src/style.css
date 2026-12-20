@@ -233,9 +233,11 @@ main{margin-left:0;max-width:none;padding:0 26px 24px}.board-with-time{grid-temp
 .module-title-icon{flex-shrink:0;box-sizing:content-box;padding:4px;border-radius:8px;background:var(--module-icon-background);color:var(--module-icon-color)!important}
 .weather-title,.stocks-panel>header strong{display:flex;align-items:center;gap:7px}
 .info-column .stocks-panel>header>.stock-title-group{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.info-column .info-module header button:not(.weather-location),[data-theme=dark] .info-column .info-module header button:not(.weather-location){color:var(--module-action-color)}
-.info-column .info-module header button:not(.weather-location):hover{color:var(--module-icon-color)}
+.info-column .info-module header button:not(.weather-location, .module-title-toggle),[data-theme=dark] .info-column .info-module header button:not(.weather-location, .module-title-toggle){color:var(--module-action-color)}
+.info-column .info-module header button:not(.weather-location, .module-title-toggle):hover{color:var(--module-icon-color)}
 .info-column .info-module header button:disabled{opacity:.45}
+.info-column .info-module header .module-title-toggle{display:inline-flex;align-items:center;gap:7px;padding:0;background:transparent;color:inherit;text-align:left;font:inherit;font-weight:inherit;cursor:pointer}
+.info-column .info-module header .module-title-toggle:hover{color:var(--module-icon-color)}
 .tools-dialog .tool-card button:not(.primary),[data-theme=dark] .tools-dialog .tool-card button:not(.primary){color:inherit}
 .tools-dialog .tool-card button:not(.primary)>svg{color:var(--module-action-color)}
 .tools-dialog .tool-card button:not(.primary):hover>svg{color:var(--module-icon-color)}
@@ -324,7 +326,7 @@ input:not([type]),input:is([type=text],[type=search],[type=url],[type=email],[ty
 /* Reserve the same right-hand toggle slot in every sidebar module. */
 .info-column .info-module header{align-items:flex-start}
 .info-column .info-module .weather-heading{padding:0}
-.info-column .info-module header button[aria-expanded]:not(.weather-location){display:grid;place-items:center;width:24px;height:27px;padding:0;flex:0 0 24px;align-self:flex-start}
+.info-column .info-module header button[aria-expanded]:not(.weather-location, .module-title-toggle){display:grid;place-items:center;width:24px;height:27px;padding:0;flex:0 0 24px;align-self:flex-start}
 .info-column .weather-header-actions,.info-column .stock-header-actions,.info-column .scratchpad-header-actions{align-items:flex-start;flex-shrink:0}
 
 .tool-empty-slot{min-width:0;min-height:110px;border:1px dashed #cbd3c2;border-radius:9px;display:grid;place-items:center;color:#89977e;background:#eef1e733}
