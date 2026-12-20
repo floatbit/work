@@ -23,7 +23,13 @@ const emptySlots=computed(()=>Array.from({length:slotCount.value},(_,index)=>ind
 const draggedTool=ref(null),dropTool=ref(null),eyedropperRef=ref(null)
 watch(toolSlots,value=>remember('work-tools-layout',value),{deep:true})
 function slotStyle(index,span=1){return {gridColumn:`${index%gridColumns.value+1} / span ${span}`,gridRow:String(Math.floor(index/gridColumns.value)+1)}}
-function syncGridColumns(){if(!dialog.value?.open||!grid.value)return;const count=getComputedStyle(grid.value).gridTemplateColumns.split(' ').filter(Boolean).length;if(count>0)gridColumns.value=count}
+function syncGridColumns() {
+  if (!dialog.value?.open || !grid.value) return
+  const layout = getComputedStyle(grid.value)
+  if (layout.display !== 'grid') return
+  const count = layout.gridTemplateColumns.split(' ').filter(Boolean).length
+  if (count > 0) gridColumns.value = count
+}
 let gridObserver
 onMounted(()=>{gridObserver=new ResizeObserver(syncGridColumns);if(grid.value)gridObserver.observe(grid.value)})
 onUnmounted(()=>gridObserver?.disconnect())
