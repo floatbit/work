@@ -63,7 +63,7 @@ watch(()=>props.visible,async visible=>{
   if(!visible)return
   returnFocus=document.activeElement
   if(!strings.value.length)refreshStrings()
-  await nextTick();syncGridColumns();await focusTool()
+  await nextTick();syncGridColumns()
 })
 async function revealUpdatedTool(id){
   await nextTick()

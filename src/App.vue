@@ -18,11 +18,15 @@ import { themes, resolveTheme, applyTheme } from './themes.js'
 import { renderMarkdown } from './markdown.js'
 import MarkdownEditor from './MarkdownEditor.vue'
 import { pastedUrl } from './paste-url.js'
-import { PhClipboardText, PhCheck, PhNote, PhArrowUpRight, PhPlus, PhX, PhMagnifyingGlass, PhDotsSixVertical, PhClock, PhWrench, PhPencilSimple, PhTrash, PhPalette, PhArrowElbowDownLeft, PhTag, PhImage, PhPushPin, PhCopy, PhCaretUp, PhCaretDown, PhArchive, PhArrowUUpLeft, PhArrowsOutSimple, PhArrowsInSimple } from '@phosphor-icons/vue'
+import { PhClipboardText, PhCheck, PhNote, PhArrowUpRight, PhPlus, PhX, PhMagnifyingGlass, PhDotsSixVertical, PhClock, PhWrench, PhHouse, PhPencilSimple, PhTrash, PhPalette, PhArrowElbowDownLeft, PhTag, PhImage, PhPushPin, PhCopy, PhCaretUp, PhCaretDown, PhArchive, PhArrowUUpLeft, PhArrowsOutSimple, PhArrowsInSimple } from '@phosphor-icons/vue'
 const columns = [{ type: 'todo', name: 'To-dos', icon: PhCheck }, { type: 'note', name: 'Notes', icon: PhNote }, { type: 'link', name: 'Links & Snippets', icon: PhArrowUpRight }]
-const mobileView = ref('todo')
-const toolsVisible=ref(false)
-let previousMobileView='todo'
+const mobileTabs=['dashboard','todo','note','link','alarms','tools']
+let savedMobileTab='todo'
+try { const saved=localStorage.getItem('work-mobile-tab');if(mobileTabs.includes(saved))savedMobileTab=saved } catch {}
+const mobileView = ref(savedMobileTab)
+const toolsVisible=ref(savedMobileTab==='tools' && window.matchMedia('(max-width:720px)').matches)
+let previousMobileView=savedMobileTab==='tools'?'todo':savedMobileTab
+watch(mobileView,view=>{if(window.matchMedia('(max-width:720px)').matches)try{localStorage.setItem('work-mobile-tab',view)}catch{}})
 function showTools(){if(mobileView.value!=='tools')previousMobileView=mobileView.value;toolsVisible.value=true;mobileView.value='tools'}
 function hideTools(){toolsVisible.value=false;if(mobileView.value==='tools')mobileView.value=previousMobileView}
 function toggleTools(){if(toolsVisible.value)hideTools();else showTools()}
@@ -505,6 +509,7 @@ onMounted(initialize)
       <span class="sr-only" role="status">{{ busy ? 'Saving…' : status }}</span>
     </main>
     <nav class="mobile-nav" aria-label="Mobile navigation">
+      <button type="button" :class="{'is-active':mobileView==='dashboard'}" :aria-current="mobileView==='dashboard'?'page':undefined" @click="selectMobileView('dashboard')"><PhHouse :size="20" /><span>Home</span></button>
       <button v-for="column in columns" :key="column.type" type="button" :class="{'is-active':mobileView===column.type}" :aria-current="mobileView===column.type?'page':undefined" @click="selectMobileView(column.type)"><component :is="column.icon" :size="20" /><span>{{column.name}}</span></button>
       <button type="button" :class="{'is-active':mobileView==='alarms'}" :aria-current="mobileView==='alarms'?'page':undefined" @click="selectMobileView('alarms')"><PhClock :size="20" /><span>Alarms/Timers</span></button>
       <button type="button" :class="{'is-active':mobileView==='tools'}" :aria-current="mobileView==='tools'?'page':undefined" @click="toggleTools"><PhWrench :size="20" /><span>Tools</span></button>
