@@ -10,7 +10,7 @@ import ServerAccessTool from './ServerAccessTool.vue'
 import { migrateServerToolSlots, layoutToolSlots, submitToolOnEnter, calculate, randomStrings, loremIpsum, normalizeToolSlots, moveToolToSlot } from './tools-utils.js'
 function stored(key,fallback){try{return JSON.parse(settingsStorage.getItem(key))??fallback}catch{return fallback}}
 function remember(key,value){try{settingsStorage.setItem(key,JSON.stringify(value))}catch{}}
-const props=defineProps({visible:Boolean})
+const props=defineProps({visible:Boolean,search:{type:String,default:''}})
 const emit=defineEmits(['open','close'])
 const tools=[{id:'server-access',label:'Server Access',icon:PhTerminalWindow},{id:'calculator',label:'Calculator',icon:PhCalculator},{id:'strings',label:'Random strings',icon:PhShuffle},{id:'lorem',label:'Lorem ipsum',icon:PhTextT},{id:'case',label:'String Case & Slugifier',icon:PhTextAa},{id:'ratio',label:'Ratio Calculator',icon:PhBoundingBox},{id:'eyedropper',label:'Image Eyedropper',icon:PhEyedropper},{id:'dns-propagation',label:'DNS Propagation',icon:PhGlobeHemisphereWest},{id:'dns-records',label:'DNS Records',icon:PhListMagnifyingGlass}]
 const toolSlots=ref(normalizeToolSlots(migrateServerToolSlots(stored('work-tools-layout',null)),tools.map(tool=>tool.id),migrateServerToolSlots(stored('work-tools-order',[]))))
@@ -65,10 +65,13 @@ watch(()=>props.visible,async visible=>{
   if(!strings.value.length)refreshStrings()
   await nextTick();syncGridColumns()
 })
-async function revealUpdatedTool(id){
+watch(() => props.visible && props.search.trim(), query => {
+  if (query) revealUpdatedTool('server-access', true)
+})
+async function revealUpdatedTool(id, searching=false){
   await nextTick()
   const modal=scrollArea.value
-  if(!props.visible||lastTool.value!==id)return
+  if(!props.visible||(!searching && lastTool.value!==id))return
   const card=modal.querySelector(`[data-tool="${id}"]`)
   if(!card)return
   const bounds=modal.getBoundingClientRect(),rect=card.getBoundingClientRect()
@@ -81,15 +84,14 @@ async function revealUpdatedTool(id){
 }
 function close(){emit('close');notice.value='';returnFocus?.focus?.({preventScroll:true})}
 function shortcut(event){
+  if(event.key==='Escape'&&event.target?.id==='board-search'&&props.search)return
   if(event.key==='Escape'&&props.visible&&!document.querySelector('dialog[open]')){event.preventDefault();close();return}
   if(event.defaultPrevented||event.repeat||event.isComposing||event.altKey||!(event.metaKey||event.ctrlKey)||event.code!=='KeyK')return
   if(event.shiftKey){
     if(document.querySelector('dialog[open]'))return
     event.preventDefault()
     if(props.visible)close();else void open()
-  }else if(props.visible){
-    event.preventDefault();close()
-    const field=document.querySelector('#board-search');field?.focus();field?.select()
+
   }
 }
 onMounted(()=>document.addEventListener('keydown',shortcut,true))
@@ -110,7 +112,7 @@ defineExpose({open})
 <template v-if="tool.id==='calculator'"><form class="tools-calculation" @submit.prevent="evaluate" @keydown.enter="submitToolOnEnter"><label for="tool-calculation">Calculation</label><div><input id="tool-calculation" v-model="expression" placeholder="(125 + 80) * 1.08" autocomplete="off" spellcheck="false" maxlength="500"></div></form><p class="tools-help">Enter to calculate · + − * / ^ · % divides by 100</p><div v-if="result!==''" class="tools-result"><output aria-label="Calculation result">{{result}}</output><button title="Copy result" aria-label="Copy calculation result" @click="copy(result,'Result')"><PhCopy class="tool-action-icon" :size="18" /></button></div><p v-if="error" class="tools-error" role="alert">{{error}}</p><ol v-if="history.length" class="tools-history"><li v-for="(entry,index) in history" :key="index"><button :aria-label="`Reuse ${entry.expression} equals ${entry.result}`" title="Reuse calculation" @click="reuse(entry)"><span>{{entry.expression}}</span><strong>= {{entry.result}}</strong></button><button :aria-label="`Copy result ${entry.result}`" title="Copy result" @click="copy(entry.result,'Result')"><PhCopy class="tool-action-icon" :size="16" /></button></li></ol><p v-else class="tools-help">Your calculations will appear here.</p></template>
 <template v-if="tool.id==='strings'"><label class="tools-string-length" for="string-length">Length<select id="string-length" v-model.number="stringLength"><option v-for="length in stringLengths" :key="length" :value="length">{{length}} characters</option></select></label><ul class="tools-strings"><li v-for="(value,index) in strings" :key="index"><code>{{value}}</code><button :aria-label="`Copy random string ${index+1}`" title="Copy string" @click="copy(value,'String')"><PhCopy class="tool-action-icon" :size="18" /></button></li></ul><button class="text-button" @click="copy(strings.join('\n'),'All strings')">Copy all</button></template>
 <template v-if="tool.id==='lorem'"><div class="tools-lorem-quick-copy"><button v-for="option in loremOptions" :key="option.id" :id="`lorem-copy-${option.id}`" :class="{'last-copied':loremPreset===option.id}" :title="`Copy ${option.label.toLowerCase()}`" @click="copyLorem(option)"><span>{{option.label}}</span><PhCopy class="tool-action-icon" :size="17" /></button></div></template>
-<ServerAccessTool v-if="tool.id==='server-access'" @copy="copy" @updated="revealUpdatedTool('server-access')" @notice="notice=$event" />
+<ServerAccessTool :search="search" v-if="tool.id==='server-access'" @copy="copy" @updated="revealUpdatedTool('server-access')" @notice="notice=$event" />
 <StringCaseTool v-if="tool.id==='case'" @copy="copy" />
 <RatioTool v-if="tool.id==='ratio'" @copy="copy" />
 <EyedropperTool v-if="tool.id==='eyedropper'" :ref="el=>eyedropperRef=el" :selected="lastTool==='eyedropper'" @copy="copy" />

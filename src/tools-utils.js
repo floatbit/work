@@ -32,7 +32,10 @@ export function loremIpsum(preset='sentence'){switch(preset){case 'sentences':re
 
 export function stringCases(text){
   const words=String(text).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/ß/g,'ss').replace(/[’']/g,'').replace(/([a-z0-9])([A-Z])/g,'$1 $2').replace(/([A-Z])([A-Z][a-z])/g,'$1 $2').match(/[A-Za-z0-9]+/g)?.map(word=>word.toLowerCase())||[]
-  return {kebab:words.join('-'),camel:words.map((word,index)=>index?word[0].toUpperCase()+word.slice(1):word).join(''),snake:words.join('_'),constant:words.join('_').toUpperCase()}
+  const lower=String(text).toLowerCase()
+  const title=lower.replace(/\p{L}[\p{L}\p{M}]*(?:['’][\p{L}\p{M}]+)*/gu,word=>word.replace(/^\p{L}/u,letter=>letter.toUpperCase()))
+  const sentence=lower.replace(/(^|[.!?]+\s+)([^\p{L}]*)(\p{L})/gu,(_,start,prefix,letter)=>start+prefix+letter.toUpperCase())
+  return {upper:String(text).toUpperCase(),lower,sentence,title,kebab:words.join('-'),camel:words.map((word,index)=>index?word[0].toUpperCase()+word.slice(1):word).join(''),snake:words.join('_'),constant:words.join('_').toUpperCase()}
 }
 export function matchingDimension(ratioWidth,ratioHeight,value,source='width'){
   const [w,h,n]=[ratioWidth,ratioHeight,value].map(Number)
